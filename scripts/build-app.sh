@@ -8,11 +8,17 @@ fi
 config=${CONFIGURATION:-release}
 xcrun swift build -c "$config" --product TeBeCoTerm --disable-automatic-resolution
 bin=$(xcrun swift build -c "$config" --show-bin-path)
-app=dist/TeBeCoTerm.app
+# Stage a fresh bundle: notices can be read-only and old resources must not leak into releases.
+mkdir -p dist
+stage=$(mktemp -d dist/.build-app.XXXXXX)
+trap 'rm -rf "$stage"' EXIT
+app="$stage/TeBeCoTerm.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Notices"
 cp "$bin/TeBeCoTerm" "$app/Contents/MacOS/"
 cp App/Info.plist "$app/Contents/"
 cp App/AppIcon.icns Sources/TeBeCoTerm/Resources/schemes.json "$app/Contents/Resources/"
 cp LICENSE Notices/*.txt "$app/Contents/Resources/Notices/"
 codesign --force --sign - "$app"
-printf 'Built %s/%s\n' "$PWD" "$app"
+rm -rf dist/TeBeCoTerm.app
+mv "$app" dist/TeBeCoTerm.app
+printf 'Built %s/dist/TeBeCoTerm.app\n' "$PWD"

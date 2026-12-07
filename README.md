@@ -56,3 +56,23 @@ AppKit owns windows, tabs, split views, settings and the command palette. [Swift
 This version implements the interactive local-terminal workflow, not every Windows Terminal feature. It does not implement Windows-specific hosts such as ConPTY/WSL, the `wt.exe` CLI, Quake mode, session restoration or the full upstream settings/actions schema. Native menus use the Command key so Control shortcuts still reach shell programs.
 
 See [Notices/Upstream.txt](Notices/Upstream.txt) for the exact reference commit and palette provenance, [Notices](Notices/) for upstream licenses, and [LICENSE](LICENSE) for this app.
+
+## CI and releases
+
+Every pull request and push to `main` runs `make ci` on an arm64 macOS runner. It tests the pinned Swift dependencies, builds the release app, and verifies its signature, icon, schemes, and bundled notices. `macOS build and test` is the required check for merging. Dependabot checks Swift packages and GitHub Actions weekly; when updating SwiftTerm, also update its version, commit, and license in `Notices/` as applicable.
+
+To publish a release:
+
+1. Configure these **environment secrets** under **Settings → Environments → release**, not as repository secrets. The environment accepts `v*` tags only.
+
+   | Secret | Value |
+   | --- | --- |
+   | `DEVELOPER_ID_P12_BASE64` | Base64-encoded password-protected `.p12` containing one **Developer ID Application** certificate and its private key |
+   | `DEVELOPER_ID_P12_PASSWORD` | Export password for that `.p12` |
+   | `ASC_KEY_P8_BASE64` | Base64-encoded `.p8` for an App Store Connect team API key authorized for notarization |
+   | `ASC_KEY_ID` / `ASC_ISSUER_ID` | Key ID and team issuer ID for that API key |
+
+2. Set `CFBundleShortVersionString` (`X.Y.Z`) and `CFBundleVersion` in `App/Info.plist`, and merge the change to `main` through CI.
+3. Tag that commit `vX.Y.Z` and push the tag. The release workflow checks the version and ancestry, reruns `make ci`, signs with hardened runtime, notarizes, and staples the app. **Only then** does it publish the arm64 ZIP, its `.sha256` file, and generated notes to GitHub Releases. Missing credentials or failed signing/notarization stop publication; CI builds remain ad-hoc signed.
+
+To verify a download, put both release assets in the same directory and run `shasum -a 256 -c TeBeCoTerm-vX.Y.Z-macOS-arm64.zip.sha256` with the actual version.

@@ -9,3 +9,7 @@ run: app
 	open dist/TeBeCoTerm.app
 test:
 	xcrun swift test --disable-automatic-resolution
+
+.PHONY: ci
+ci: test app
+	./scripts/verify-app.sh

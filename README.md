@@ -1,0 +1,78 @@
+# TeBeCoTerm
+
+A native macOS terminal app modeled on [Windows Terminal v1.25.3131.0](https://github.com/microsoft/terminal/releases/tag/v1.25.3131.0), the latest non-preview release on December 7, 2026. This is an independent app-level clone, not a build of Microsoft's Windows executable.
+
+## Build and run
+
+On a Mac with full Xcode and Swift 6.2 or newer:
+
+```sh
+make app                       # builds dist/TeBeCoTerm.app
+open dist/TeBeCoTerm.app
+make test                      # settings, real PTY and workspace integration tests
+```
+
+The first build downloads the dependencies pinned in `Package.resolved`. The script prefers `/Applications/Xcode.app` over a globally selected beta; set `DEVELOPER_DIR` to override. Tested on Apple Silicon with Xcode 27.2 and macOS 27.2.1; deployment target macOS 14. The bundle is ad-hoc signed for local use, not notarized for distribution. You can move it to Applications. Use `CONFIGURATION=debug make app` for a faster development build.
+
+## Using the app
+
+The **+** button opens the default profile; **⌄** chooses a profile. Each tab keeps its live sessions when you switch away. Split a pane to run another instance of its profile, drag the divider to resize, and click a pane to focus it. The accent outline identifies the active pane. The tab title follows the focused shell's OSC title. A successful shell exit closes just that pane; a failed process leaves its output and status visible. Closing a tab with its × ends all its panes.
+
+| Action | Shortcut |
+| --- | --- |
+| New window / tab | ⌘N / ⌘T |
+| Split right / down | ⌘D / ⇧⌘D |
+| Focus next pane | ⌥⌘→ |
+| Previous / next tab | ⇧⌘[ / ⇧⌘] |
+| Close pane / window | ⌘W / ⇧⌘W |
+| Command palette | ⇧⌘P |
+| Find in active terminal | ⌘F |
+| Copy / paste | ⌘C / ⌘V |
+| Settings | ⌘, |
+
+**Settings** controls the default profile, scheme, font size and renderer. Save applies appearance changes to running panes without restarting their processes. The default profile uses the account login shell; zsh and bash are also offered when installed. All 16 stable-release schemes are included, with Campbell selected by default. Terminal history is 9,001 lines per pane. The font is Cascadia Mono if installed, otherwise the system monospace font.
+
+For custom profiles choose **Settings → Edit JSON…**, edit `~/Library/Application Support/TeBeCoTerm/settings.json`, then select **Reload JSON**. Invalid JSON or invalid profiles leave the last loaded configuration in memory. Example complete configuration:
+
+```json
+{
+  "profiles": [
+    { "name": "Zsh", "executable": "/bin/zsh", "arguments": ["-l"], "startingDirectory": "~" },
+    { "name": "Bash", "executable": "/bin/bash", "arguments": ["-l"], "startingDirectory": "/tmp", "colorScheme": "Solarized Dark" }
+  ],
+  "defaultProfile": "Zsh",
+  "colorScheme": "Campbell",
+  "fontSize": 12,
+  "preferMetal": true
+}
+```
+
+Executables are absolute paths and arguments are passed as an array, not evaluated as shell text. A profile's optional `colorScheme` overrides the global scheme. The JSON is **not** a drop-in Windows Terminal settings file.
+
+## Implementation and scope
+
+AppKit owns windows, tabs, split views, settings and the command palette. [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) supplies VT emulation, macOS PTYs, text input/selection, search, scrollback and rendering. The app prefers Metal and falls back to Core Graphics if Metal cannot initialize; uncheck **Prefer Metal** to use Core Graphics explicitly. No Windows binaries or web view are involved.
+
+This version implements the interactive local-terminal workflow, not every Windows Terminal feature. It does not implement Windows-specific hosts such as ConPTY/WSL, the `wt.exe` CLI, Quake mode, session restoration or the full upstream settings/actions schema. Native menus use the Command key so Control shortcuts still reach shell programs.
+
+See [Notices/Upstream.txt](Notices/Upstream.txt) for the exact reference commit and palette provenance, [Notices](Notices/) for upstream licenses, and [LICENSE](LICENSE) for this app.
+
+## CI and releases
+
+Every pull request and push to `main` runs `make ci` on an arm64 macOS runner. It tests the pinned Swift dependencies, builds the release app, and verifies its signature, icon, schemes, and bundled notices. `macOS build and test` is the required check for merging. Dependabot checks Swift packages and GitHub Actions weekly; when updating SwiftTerm, also update its version, commit, and license in `Notices/` as applicable.
+
+To publish a release:
+
+1. Configure these **environment secrets** under **Settings → Environments → release**, not as repository secrets. The environment accepts `v*` tags only.
+
+   | Secret | Value |
+   | --- | --- |
+   | `DEVELOPER_ID_P12_BASE64` | Base64-encoded password-protected `.p12` containing one **Developer ID Application** certificate and its private key |
+   | `DEVELOPER_ID_P12_PASSWORD` | Export password for that `.p12` |
+   | `ASC_KEY_P8_BASE64` | Base64-encoded `.p8` for an App Store Connect team API key authorized for notarization |
+   | `ASC_KEY_ID` / `ASC_ISSUER_ID` | Key ID and team issuer ID for that API key |
+
+2. Set `CFBundleShortVersionString` (`X.Y.Z`) and `CFBundleVersion` in `App/Info.plist`, and merge the change to `main` through CI.
+3. Tag that commit `vX.Y.Z` and push the tag. The release workflow checks the version and ancestry, reruns `make ci`, signs with hardened runtime, notarizes, and staples the app. **Only then** does it publish the arm64 ZIP, its `.sha256` file, and generated notes to GitHub Releases. Missing credentials or failed signing/notarization stop publication; CI builds remain ad-hoc signed.
+
+To verify a download, put both release assets in the same directory and run `shasum -a 256 -c TeBeCoTerm-vX.Y.Z-macOS-arm64.zip.sha256` with the actual version.

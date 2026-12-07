@@ -1,0 +1,13 @@
+The 16 palette definitions in schemes.json are the `schemes` array (comments removed)
+from src/cascadia/TerminalSettingsModel/defaults.json in microsoft/terminal.
+Reference: Windows Terminal v1.25.3131.0, published 2026-11-11
+Tag: https://github.com/microsoft/terminal/releases/tag/v1.25.3131.0
+Commit: f88b209f1e57e1d8ca35977260c3cddacccaeb31
+Source: https://github.com/microsoft/terminal/blob/f88b209f1e57e1d8ca35977260c3cddacccaeb31/src/cascadia/TerminalSettingsModel/defaults.json
+License: Microsoft-Terminal-LICENSE.txt
+
+Terminal emulation, PTY and terminal renderers: SwiftTerm v1.99.5, MIT.
+https://github.com/migueldeicaza/SwiftTerm/tree/ec2cb009ad72ff56ef7046c5977278ea674f4f85
+License: SwiftTerm-LICENSE.txt
+
+TeBeCoTerm is an independent macOS application, not an official Microsoft product.

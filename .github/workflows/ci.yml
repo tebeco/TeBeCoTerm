@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   changes:
-    name: Classify changes and test tooling
+    name: Select Swift/macOS checks and test repository tools
     runs-on: ubuntu-latest
     outputs:
       scope: ${{ steps.diff.outputs.scope }}
@@ -24,7 +24,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: diff
+      - name: Select native checks from the Git diff
+        id: diff
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -39,8 +40,8 @@ jobs:
           fi
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
           echo "Selected CI scope: $scope" >> "$GITHUB_STEP_SUMMARY"
-      - name: Test repository tools
-        run: python3 -B -m unittest discover -v -s scripts/tests
+      - name: Test repository tools (Python)
+        run: make test-tools
 
   verify:
     name: macOS build and test # existing required branch-protection check
@@ -48,6 +49,8 @@ jobs:
     if: ${{ always() }}
     runs-on: ${{ needs.changes.result == 'success' && (needs.changes.outputs.scope == 'app' || needs.changes.outputs.scope == 'tests') && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
       - name: Verify the routing and tooling checks passed
         env:
@@ -64,14 +67,9 @@ jobs:
         if: needs.changes.outputs.scope != 'tooling'
         with:
           persist-credentials: false
-      - name: Validate the app
-        if: needs.changes.outputs.scope != 'tooling'
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-          SCOPE: ${{ needs.changes.outputs.scope }}
-        run: |
-          if [[ "$SCOPE" == app ]]; then
-            make ci
-          else
-            xcrun swift test --disable-automatic-resolution
-          fi
+      - name: Run Swift tests and verify the release app bundle
+        if: needs.changes.outputs.scope == 'app'
+        run: make ci-app
+      - name: Run Swift tests without bundling
+        if: needs.changes.outputs.scope == 'tests'
+        run: make test-swift

@@ -14,9 +14,14 @@ changed() {
     esac
 }
 range=$1
-if changed Sources/ App/ Package.swift Package.resolved LICENSE Notices/ Makefile \
-        scripts/build-app.sh scripts/verify-app.sh scripts/package-release.sh \
-        .github/workflows/ci.yml .github/workflows/release.yml; then
+# Exempt only known repository tools, docs and Tests/ from the full build.
+# Limit the Markdown glob to the root: Markdown under Sources/ can be a resource.
+if changed . ':!Tests/' ':(exclude,glob)*.md' ':!docs/' \
+        ':!.agents/' ':!.claude/' ':!.gitignore' ':!.github/dependabot.yml' \
+        ':!scripts/tests/' ':!scripts/issue-lease.sh' \
+        ':!scripts/github_status.py' ':!scripts/github_status.css' \
+        ':!scripts/wt_release_notes.py' ':!scripts/wt_release_picker.py' \
+        ':!scripts/wt_stable_releases.py'; then
     echo app
 elif changed Tests/; then
     echo tests

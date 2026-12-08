@@ -37,7 +37,10 @@ class ScopeTests(unittest.TestCase):
 
     def test_docs_skills_and_tooling_need_no_app(self):
         self.commit('.agents/skills/process-issues/SKILL.md', '.claude/skills/process-issues',
-                    'README.md', 'AGENTS.md', 'scripts/issue-lease.sh', 'scripts/tests/test_lease.py')
+                    'README.md', 'AGENTS.md', 'docs/build.md', '.gitignore', '.github/dependabot.yml',
+                    'scripts/issue-lease.sh', 'scripts/tests/test_lease.py', 'scripts/github_status.py',
+                    'scripts/github_status.css', 'scripts/wt_release_notes.py',
+                    'scripts/wt_release_picker.py', 'scripts/wt_stable_releases.py')
         self.assertEqual(self.scope('HEAD^...HEAD'), 'tooling')
 
     def test_tests_only_and_mixed_changes(self):
@@ -47,16 +50,21 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(self.scope(self.start + '...HEAD'), 'app')
 
     def test_packaging_and_build_inputs(self):
-        for path in ('Package.swift', 'Package.resolved', 'Makefile', 'App/Info.plist',
+        for path in ('Package.swift', 'Package@swift-6.2.swift', 'Package.resolved', 'Makefile',
+                     'Sources/TeBeCoTerm/App.swift', 'Sources/TeBeCoTerm/Resources/Help.md', 'App/Info.plist',
                      'App/AppIcon.icns', 'LICENSE', 'Notices/MIT.txt', 'scripts/build-app.sh',
-                     'scripts/verify-app.sh', 'scripts/package-release.sh', '.github/workflows/ci.yml',
-                     '.github/workflows/release.yml'):
+                     'scripts/verify-app.sh', 'scripts/package-release.sh', 'scripts/ci-scope.sh',
+                     '.github/workflows/ci.yml', '.github/workflows/release.yml'):
             with self.subTest(path=path):
                 self.commit(path)
                 self.assertEqual(self.scope('HEAD^...HEAD'), 'app')
 
+    def test_new_build_input_alongside_swift_tests_requires_full_app(self):
+        self.commit('Tests/Example/test.swift', 'Build/TeBeCoTerm.entitlements')
+        self.assertEqual(self.scope('HEAD^...HEAD'), 'app')
+
     def test_moving_a_file_out_of_sources_counts_as_a_deletion(self):
-        self.git('mv', 'Sources/Terminal.swift', 'example.txt')
+        self.git('mv', 'Sources/Terminal.swift', 'example.md')
         self.commit()
         self.assertEqual(self.scope('HEAD^...HEAD'), 'app')
 

@@ -20,6 +20,17 @@ From the repo root, run `make wt-stable-releases`, or invoke the repo skill as `
 
 The command needs Python 3 and internet access, not Xcode or a GitHub login. If GitHub rate-limits anonymous requests, retry later or supply `GH_TOKEN`.
 
+## Working on GitHub issues in parallel
+
+[Interaction bug tracker #12](https://github.com/tebeco/TeBeCoTerm/issues/12) is an index, not a queue. Pick any open child; each describes `now:` and `after:` and can have its own PR.
+
+| Repo skill | Example in Codex | What it does |
+| --- | --- | --- |
+| [process-issues](.agents/skills/process-issues/SKILL.md) | `$process-issues 3` (omit the number to pick one) | Claims one issue across clones, works in an isolated worktree, tests it and hands off a linked PR. |
+| [analyze-issues](.agents/skills/analyze-issues/SKILL.md) | `$analyze-issues tab strip` | Reproduces symptoms on the default branch and files new issues or reopens verified regressions without duplicating tickets. |
+
+In Claude Code use `/process-issues` and `/analyze-issues`. For GitHub writes, agents need authenticated `gh` and Git push access to the same `origin`. The skills use short-lived Git refs under `agents/leases/` so two agents sharing an account cannot claim the same issue. Different issues and read-only analysis can run concurrently.
+
 ## Using the app
 
 The **+** button opens the default profile; **⌄** chooses a profile. Each tab keeps its live sessions when you switch away. Split a pane to run another instance of its profile, drag the divider to resize, and click a pane to focus it. The accent outline identifies the active pane. The tab title follows the focused shell's OSC title. A successful shell exit closes just that pane; a failed process leaves its output and status visible. Closing a tab with its × ends all its panes.

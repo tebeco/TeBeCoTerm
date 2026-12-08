@@ -1,0 +1,85 @@
+"""List stable microsoft/terminal releases newer than TeBeCoTerm's upstream pin."""
+
+import json
+import os
+import re
+import sys
+from itertools import count
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+NOTICES = Path(__file__).resolve().parents[1] / "Notices" / "Upstream.txt"
+RELEASES = "https://github.com/microsoft/terminal/releases"
+API = "https://api.github.com/repos/microsoft/terminal/releases"
+TAG = r"v[0-9]+(?:\.[0-9]+){3}"
+NONSTABLE = re.compile(r"\b(pre[- ]?release|preview|canary|alpha|beta|release candidate|rc\d*)\b", re.I)
+
+
+def pinned_tag(text):
+    pins = re.findall(rf"^Tag:[ \t]+{re.escape(RELEASES)}/tag/({TAG})[ \t]*$", text, re.M)
+    if len(pins) != 1:
+        raise ValueError("expected one Windows Terminal release Tag: URL in Notices/Upstream.txt")
+    return pins[0]
+
+
+def fetch_releases():
+    # Walk all pages, not just /latest: old release branches and previews are interleaved.
+    for page in count(1):
+        request = Request(f"{API}?per_page=100&page={page}", headers={
+            "User-Agent": "TeBeCoTerm-wt-stable-releases", "Accept": "application/vnd.github+json",
+        })
+        token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        if token:
+            request.add_unredirected_header("Authorization", f"Bearer {token}")
+        with urlopen(request, timeout=20) as response:
+            releases = json.load(response)
+            if not isinstance(releases, list):
+                raise ValueError("unexpected GitHub response: expected a list of releases")
+            yield from releases
+            if 'rel="next"' not in response.headers.get("Link", ""):
+                return
+
+
+def version(tag):
+    return tuple(map(int, tag[1:].split(".")))
+
+
+def report(pin, releases):
+    cutoff = version(pin)
+    stable = {}
+    for release in releases:
+        tag = release["tag_name"]
+        if (release["draft"] or release["prerelease"] or not re.fullmatch(TAG, tag)
+                or NONSTABLE.search(release.get("name") or "")):
+            continue
+        stable[tag] = release["published_at"][:10]
+
+    if pin not in stable:
+        raise ValueError(f"pinned release {pin} was not found among published stable WT releases")
+    lines = [f"TeBeCoTerm's Windows Terminal baseline: {pin}"]
+    newer = sorted((tag for tag in stable if version(tag) > cutoff), key=version, reverse=True)
+    if newer:
+        lines.append("Newer stable releases (newest version first):")
+        lines.extend(f"- {tag} ({stable[tag]})  {RELEASES}/tag/{tag}" for tag in newer)
+    else:
+        lines.append("No newer stable Windows Terminal releases.")
+    return "\n".join(lines)
+
+
+def main():
+    try:
+        pin = pinned_tag(NOTICES.read_text(encoding="utf-8"))
+        print(report(pin, fetch_releases()))
+    except HTTPError as error:
+        hint = " If rate-limited, retry later or set GH_TOKEN." if error.code in (403, 429) else ""
+        print(f"Cannot list WT releases: GitHub HTTP {error.code}.{hint}", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"Cannot list WT releases: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

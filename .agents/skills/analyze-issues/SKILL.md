@@ -28,7 +28,7 @@ gh api --paginate "repos/$repo/issues?state=all&per_page=100" \
 
 - **Same open issue:** reuse its URL; comment only with genuinely new evidence. If a PR is in flight, link the evidence there or on its issue instead of filing a duplicate.
 - **Same closed issue:** if its `after:` now fails on the latest default branch, `gh issue reopen N -R "$repo" --comment 'Regression at <SHA>: <repro and result>'`. If still fixed, leave it closed. Follow a duplicate to the canonical issue; do not undo a maintainer's `not planned`/`wontfix` decision without agreement.
-- **New bug:** one narrow title, one verifiable outcome, no dependency on an umbrella refactor. Use `gh issue create -R "$repo" --title '…' --body-file …` with just these two fields. Put evidence/short repro in `now:` and the acceptance check in `after:`. Use the existing `bug` label for defects. Track distinct goals separately; an optional **Tracking:** index can link children, never block them.
+- **New issue:** one narrow title, one verifiable outcome, no dependency on an umbrella refactor. Choose an existing label (`bug` for a defect, `enhancement` for a feature request). Save just the two fields below in a temporary body file, then run `gh issue create -R "$repo" --title "$title" --label "$label" --body-file "$body_file"`. Track distinct goals separately; an optional **Tracking:** index can link children, never block them.
 
   ```text
   now: <action, observed result and evidence>

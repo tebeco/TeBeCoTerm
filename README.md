@@ -18,11 +18,13 @@ The first build downloads the dependencies pinned in `Package.resolved`. The scr
 
 From the repo root, run `make wt-stable-releases`, or invoke the repo skill as `$wt-stable-releases` in Codex or `/wt-stable-releases` in Claude Code. It reads the **Windows Terminal tag** in [Notices/Upstream.txt](Notices/Upstream.txt) and lists every strictly higher stable WT version, newest first, with publication dates and release links. Drafts, previews, and canary builds are excluded. It only reports; it never changes the reference version.
 
+To look up a single stable release, use `$wt-stable-releases 1.25` or run `python3 -B -m scripts.wt_stable_releases '1.25.*'`. Both selectors return the highest numeric `1.25` build and revision, with its date and link; the upstream pin stays unchanged.
+
 The command needs Python 3 and internet access, not Xcode or a GitHub login. If GitHub rate-limits anonymous requests, retry later or supply `GH_TOKEN`.
 
 ### Plan a Windows Terminal release range
 
-Run **`make wt-release-plan` in your terminal**. Pick **FROM** (excluded), then **TO** (included) from the published WT versions, newest first. Type to filter anywhere in the tag: `.20` matches both `v1.20.…` and `v2.3.20`. Use **↑/↓** to move, **Backspace** to edit, **Enter** to select, or **Esc** to cancel. The picker only prints a command to paste into Codex or Claude Code. For a searchable plain list without a TTY, run `python3 -B -m scripts.wt_release_picker --list '.20'`.
+Run **`make wt-release-plan` in your terminal**. Pick **FROM** (excluded), then **TO** (included) from the published WT versions, newest first. Type `1.25` or `1.25.*` to browse that series; other text matches anywhere in the tag: `.20` matches both `v1.20.…` and `v2.3.20`. Use **↑/↓** to move, **Backspace** to edit, **Enter** to select, or **Esc** to cancel. The picker only prints a command to paste into Codex or Claude Code. For a searchable plain list without a TTY, run `python3 -B -m scripts.wt_release_picker --list '.20'`.
 
 To list **every published build** from 1.0 through 1.25 (stable, servicing and preview), use `$wt-release-plan 1.0.0 1.25.x --list` or run:
 

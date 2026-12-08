@@ -32,6 +32,27 @@ class WTReleasesTests(unittest.TestCase):
         self.assertEqual(rows, [f"- {tag} (2026-07-01)  {wt.RELEASES}/tag/{tag}"
                                 for tag in ["v1.10.1.0", "v1.9.10.0"]])
 
+    def test_series_lookup_returns_the_highest_matching_stable_tag(self):
+        latest = "v1.25.10.12"
+        older = "v1.25.9.0"
+        entries = [release(older), release("v1.250.99.0"), release(latest), release("v1.25.10.9"),
+                   release("v1.25.99.0", draft=True), release("v1.25.30.0", prerelease=True),
+                   release("v1.25.40.0", "Windows Terminal Preview")]
+        for selector, expected in [("1.25", latest), ("1.25.*", latest), ("v1.25", latest),
+                                   ("v1.25.*", latest), (older[1:], older)]:
+            with self.subTest(selector=selector), patch.object(wt, "fetch_releases", return_value=entries), \
+                 redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(wt.main([selector]), 0)
+                self.assertEqual(out.getvalue().strip(),
+                                 f"- {expected} (2026-07-01)  {wt.RELEASES}/tag/{expected}")
+
+    def test_no_matching_stable_release_is_an_error(self):
+        with patch.object(wt, "fetch_releases", return_value=[release("v1.25.99.0", prerelease=True)]), \
+             redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+            self.assertNotEqual(wt.main(["1.25.*"]), 0)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("1.25.*", err.getvalue())
+
     def test_no_updates_is_distinct_from_an_invalid_pin(self):
         pin = "v1.2.3.4"
         self.assertIn("No newer stable", wt.report(pin, [release(pin)]))
@@ -54,6 +75,6 @@ class WTReleasesTests(unittest.TestCase):
     def test_network_failure_is_not_an_empty_report(self):
         with patch.object(wt, "urlopen", side_effect=URLError("offline")), \
              redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
-            self.assertNotEqual(wt.main(), 0)
+            self.assertNotEqual(wt.main([]), 0)
         self.assertEqual(out.getvalue(), "")
         self.assertIn("offline", err.getvalue())

@@ -39,7 +39,11 @@ To list **every stable release** from 1.0 through 1.25, including servicing rele
 python3 -B -m scripts.wt_release_notes --list 1.0.0 1.25.x
 ```
 
-To plan the same range, use `$wt-release-plan 1.0.0 1.25.x --dry-run` (Claude Code: `/wt-release-plan …`). The [planning skill](.agents/skills/wt-release-plan/SKILL.md) excludes `FROM` and includes `TO`: `1.0.0` is a numeric lower bound, not a required published tag. A major or major.minor selector on either endpoint means the highest stable build in that series. A preview-only series or exact prerelease tag does not match. Exact stable tags still work, e.g. `$wt-release-plan v1.24.12741.0 v1.25.2733.0 --dry-run`. `--dry-run` drafts everything without GitHub writes; otherwise the range Meta indexes three separate outcomes:
+To see **what changed**, run `/wt-release-plan 1.0.0 1.25.x` (Codex: `$wt-release-plan 1.0.0 1.25.x`). The default is **read-only**: it reports every stable build, then pivots the same findings into an alphabetical feature index. Each feature has **details, upstream bug fixes and breaking changes** with versioned sources. Defaults, known issues and unconfirmed fixes stay separate. The [reporting workflow](.agents/skills/wt-release-plan/REPORTING.md) produces linked HTML, Markdown and spreadsheet-friendly TSV files. A follow-up such as “add fixes and pivot by feature” uses the same range.
+
+The [planning skill](.agents/skills/wt-release-plan/SKILL.md) excludes `FROM` and includes `TO`: `1.0.0` is a numeric lower bound, not a required published tag. A series on either endpoint means the highest stable build in that series. A preview-only series or exact prerelease tag does not match. Exact stable tags still work, e.g. `/wt-release-plan v1.24.12741.0 v1.25.2733.0`.
+
+**To create issues**, explicitly run `/wt-release-plan 1.0.0 1.25.x --create-blacklog`. Only this mode publishes: it builds the same reports, then creates or reuses a range Meta indexing three separate outcomes:
 
 | Release note | What goes into the backlog |
 | --- | --- |

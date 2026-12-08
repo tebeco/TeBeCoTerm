@@ -24,7 +24,17 @@ Work **one leaf at a time, one issue per PR**. With no number, pick one open lea
    gh api --paginate "repos/$repo/issues/$parent/sub_issues?per_page=100" --jq '.[] | [.html_url, .state, .title] | @tsv'
    ```
 
-   Include issues explicitly listed **as work items** in the parent's body (some trackers only have a checklist). Use only issues in `$repo`, checking the URL before using a number. Follow the stated work-list order, then any remaining native children in API order. Expand nested trackers in place; visit each issue only once, even on repeated or circular links. Ignore background mentions and deferred breaking-change inventories. If a lookup fails, stop and report it; a failed read is not an empty list.
+   At each tracker, take its **direct children** in the order listed as work items in its body, then append any remaining native children in API order. Preserve the nesting of written checklists. Use only issues in `$repo`, checking the URL before using a number. Ignore background mentions and deferred breaking-change inventories. If a lookup fails, stop and report it; a failed read is not an empty list.
+
+   Walk **depth first, in sibling order**: when a child is a tracker, descend into it immediately. Work through its eligible leaves before moving to its next sibling, even if that sibling is itself a leaf. Keep one visited set for the whole walk; mark each issue on entry (including the root) so shared children run only once and cycles terminate.
+
+   For example, with `A` before `B` and all eight leaves eligible:
+
+   ```text
+   A.1.1 → A.1.2 → A.2.1 → A.2.2 → B.1.1 → B.1.2 → B.2.1 → B.2.2
+   ```
+
+   These are eight individual handoffs, not four pairs to work in parallel or combine in a PR.
 2. Take the next leaf, not the whole queue. Check live GitHub state rather than a checkbox. Record closed leaves without reopening them; record busy, blocked or approval-dependent leaves and continue with independent work. Revisit a blocked leaf if its prerequisite is resolved during the run. The parent request does not override an owner approval gate.
 3. For each eligible leaf run **Claim the current leaf** and **Work and hand off** in full, with its own lease, fresh worktree and, if a fix is needed, PR with `Closes #<leaf>`. Never claim the parent, stack changes, or open a roll-up PR. After a no-change verdict, release the leaf and continue. For a fix, release the lease at handoff and wait for this run's PR to merge. Confirm `gh pr view "$pr_url" --json state --jq .state` returns `MERGED` before starting the next leaf from the updated default branch. If CI or review prevents the merge, pause with the PR and remaining queue; a pending PR is not a completed fix.
 4. Continue until no eligible children remain. Return the tracker link and a line per leaf with its verdict, checks, PR or reason still pending. Leave the tracker itself unchanged. On resume, rebuild the queue from current issue and PR states rather than repeating completed work.

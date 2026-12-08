@@ -34,6 +34,15 @@ class PickerTests(unittest.TestCase):
                          [["v2.3.20", "prerelease"], ["v1.20.8.0", "stable"]])
         tui.assert_not_called()
 
+    def test_series_filters_match_components_and_offer_the_newest_first(self):
+        entries = [release(tag) for tag in ("v1.25.9.0", "v1.250.1.0", "v11.25.50.0", "v1.25.10.0", "v1.25.10")]
+        rows = picker.release_catalog(entries)[::-1]
+        for query in ("1.25", "v1.25.*"):
+            with self.subTest(query=query):
+                self.assertEqual([r["tag"] for r in picker.matching(rows, query)],
+                                 ["v1.25.10.0", "v1.25.10", "v1.25.9.0"])
+                self.assertEqual(picker.choose(screen(*map(ord, query), 10), "Select", rows), "v1.25.10.0")
+
     def test_filter_backspace_and_arrows_select_both_endpoints(self):
         # Enter on zero matches does not choose anything; Backspace restores both candidates.
         keys = [*map(ord, ".20x"), 10, 127, picker.curses.KEY_DOWN, 10, *map(ord, ".20"), 10]

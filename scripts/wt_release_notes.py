@@ -23,7 +23,8 @@ def release_catalog(releases):
         rows[tag] = {"tag": tag, "channel": "prerelease" if preview else "stable",
                      "url": f"{RELEASES}/tag/{tag}", "published_at": release["published_at"],
                      "body": release.get("body")}
-    return [rows[tag] for tag in sorted(rows, key=version_key)]
+    # Match resolve_tag's tie-break: the explicit .0 sorts after a missing revision.
+    return [rows[tag] for tag in sorted(rows, key=version)]
 
 
 def resolved_range(start, end, releases):

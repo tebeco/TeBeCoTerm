@@ -1,5 +1,6 @@
-"""List stable microsoft/terminal releases newer than TeBeCoTerm's upstream pin."""
+"""List stable WT releases newer than TeBeCoTerm's upstream pin, or look up a stable release."""
 
+import argparse
 import json
 import os
 import re
@@ -12,14 +13,14 @@ from urllib.request import Request, urlopen
 NOTICES = Path(__file__).resolve().parents[1] / "Notices" / "Upstream.txt"
 RELEASES = "https://github.com/microsoft/terminal/releases"
 API = "https://api.github.com/repos/microsoft/terminal/releases"
-TAG = r"v[0-9]+(?:\.[0-9]+){3}"
+STABLE_TAG = r"v[0-9]+(?:\.[0-9]+){3}"
 # Some historical WT releases (notably previews) omit the fourth component.
 WT_TAG = re.compile(r"v[0-9]+(?:\.[0-9]+){2,3}")
 NONSTABLE = re.compile(r"\b(pre[- ]?release|preview|canary|alpha|beta|release candidate|rc\d*)\b", re.I)
 
 
 def pinned_tag(text):
-    pins = re.findall(rf"^Tag:[ \t]+{re.escape(RELEASES)}/tag/({TAG})[ \t]*$", text, re.M)
+    pins = re.findall(rf"^Tag:[ \t]+{re.escape(RELEASES)}/tag/({STABLE_TAG})[ \t]*$", text, re.M)
     if len(pins) != 1:
         raise ValueError("expected one Windows Terminal release Tag: URL in Notices/Upstream.txt")
     return pins[0]
@@ -69,38 +70,55 @@ def resolve_tag(selector, tags):
     raise ValueError(f"no matching published WT release for {selector!r}")
 
 
-def report(pin, releases):
-    cutoff = version(pin)
+def stable_dates(releases):
     stable = {}
     for release in releases:
         tag = release["tag_name"]
-        if (release["draft"] or release["prerelease"] or not re.fullmatch(TAG, tag)
+        if (release["draft"] or release["prerelease"] or not re.fullmatch(STABLE_TAG, tag)
                 or NONSTABLE.search(release.get("name") or "")):
             continue
         stable[tag] = release["published_at"][:10]
+    return stable
 
+
+def release_line(tag, date):
+    return f"- {tag} ({date})  {RELEASES}/tag/{tag}"
+
+
+def report(pin, releases):
+    cutoff = version(pin)
+    stable = stable_dates(releases)
     if pin not in stable:
         raise ValueError(f"pinned release {pin} was not found among published stable WT releases")
     lines = [f"TeBeCoTerm's Windows Terminal baseline: {pin}"]
     newer = sorted((tag for tag in stable if version(tag) > cutoff), key=version, reverse=True)
     if newer:
         lines.append("Newer stable releases (newest version first):")
-        lines.extend(f"- {tag} ({stable[tag]})  {RELEASES}/tag/{tag}" for tag in newer)
+        lines.extend(release_line(tag, stable[tag]) for tag in newer)
     else:
         lines.append("No newer stable Windows Terminal releases.")
     return "\n".join(lines)
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("selector", nargs="?", metavar="VERSION",
+                        help="look up an exact stable release or the latest in MAJOR.MINOR[.*]")
+    args = parser.parse_args(argv)
     try:
-        pin = pinned_tag(NOTICES.read_text(encoding="utf-8"))
-        print(report(pin, fetch_releases()))
+        if args.selector is None:
+            pin = pinned_tag(NOTICES.read_text(encoding="utf-8"))
+            print(report(pin, fetch_releases()))
+        else:
+            stable = stable_dates(fetch_releases())
+            tag = resolve_tag(args.selector, stable)
+            print(release_line(tag, stable[tag]))
     except HTTPError as error:
         hint = " If rate-limited, retry later or set GH_TOKEN." if error.code in (403, 429) else ""
-        print(f"Cannot list WT releases: GitHub HTTP {error.code}.{hint}", file=sys.stderr)
+        print(f"Cannot list stable WT releases: GitHub HTTP {error.code}.{hint}", file=sys.stderr)
         return 1
     except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f"Cannot list WT releases: {error}", file=sys.stderr)
+        print(f"Cannot list stable WT releases: {error}", file=sys.stderr)
         return 1
     return 0
 

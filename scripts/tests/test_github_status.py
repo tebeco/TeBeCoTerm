@@ -59,8 +59,8 @@ class GitHubStatusTests(unittest.TestCase):
             with self.subTest(target=target["__typename"]):
                 work, selected = widget.work_rows(target)
                 self.assertEqual(selected["number"], 13)
-                self.assertIn(widget.Row("PR #13 · draft", "Fix sizing", URL + "/pull/13"), work)
-                self.assertIn(widget.Row("Issue #3 · open", "Resize panes · @worker", URL + "/issues/3"), work)
+                self.assertIn(widget.Row("PR #13", "Fix sizing", URL + "/pull/13", "draft"), work)
+                self.assertIn(widget.Row("Issue #3", "Resize panes · @worker", URL + "/issues/3", "open issue"), work)
                 self.assertIn(widget.Row("Review", "review required"), work)
                 self.assertIn(widget.Row("Merge", "blocked · auto-merge enabled"), work)
 
@@ -84,7 +84,8 @@ class GitHubStatusTests(unittest.TestCase):
                                  ({"started_at": "0001-01-01T00:00:00Z"}, "failure · Queue — · Build —"),
                                  ({"completed_at": None}, "failure · Queue 10s · Build —")]:
             with self.subTest(fields=fields):
-                self.assertEqual(widget.job_row(job(**fields), NOW).value, expected)
+                row = widget.job_row(job(**fields), NOW)
+                self.assertEqual((row.status, row.value), tuple(expected.split(" · ", 1)))
 
     def test_ci_is_head_scoped_and_uses_jobs_from_selected_attempt(self):
         runs = [run(id=78, pull_requests=[{"number": 14}]), run(id=79, head_repository={"full_name": "fork/repo"}),
@@ -150,6 +151,31 @@ class GitHubStatusTests(unittest.TestCase):
         self.assertIn("&lt;/dt&gt;", text)
         self.assertNotIn("javascript:", text)
         self.assertNotIn("http-equiv", text)
+
+    def test_board_and_card_render_labeled_states_with_the_same_local_theme(self):
+        merged = pr(state="MERGED")
+        with patch.object(widget, "actions", return_value={"jobs": [job(), job(status="queued", conclusion=None)]}):
+            checks = widget.run_rows(run(), NOW)
+        work, _ = widget.work_rows(merged)
+        card = widget.render(13, NOW, [("Work", work), ("Actions", checks)])
+        board = widget.render(None, NOW, widget.Board([issue(merged)], refs(), {merged["url"]: checks}, None))
+        self.assertIn('<span class="badge done">PR #13 · merged</span>', board)
+        for page in [board, card]:
+            for tone, label in [("done", "merged"), ("success", "success"), ("danger", "failure"), ("attention", "queued")]:
+                self.assertIn(f'<span class="badge {tone}">{label}</span>', page)
+            self.assertIn("Queue 10s · Build 30s", page)
+            self.assertIn("@media (prefers-color-scheme: dark)", page)
+            self.assertNotIn('rel="stylesheet"', page)  # FreeHand previews need no stylesheet request.
+
+    def test_only_explicit_states_are_badges_and_unknown_states_are_neutral_text(self):
+        for value in ("success", "merged", "failure"):
+            self.assertNotIn('class="badge', widget.display(widget.Row("Title", value)))
+        self.assertIn('<span class="badge neutral">draft</span>', widget.display(widget.pr_row(pr())))
+        for state in ("cancelled", "skipped", "<unexpected>"):
+            markup = widget.display(widget.Row("Run", "", status=state))
+            self.assertIn('class="badge neutral"', markup)
+            self.assertNotIn("<unexpected>", markup)
+        self.assertIn("&lt;unexpected&gt;", markup)
 
     def test_watch_error_writes_private_session_card_and_stops(self):
         with TemporaryDirectory() as session, patch.dict("os.environ", FREEHAND_SESSION=session), \
@@ -221,9 +247,10 @@ class IssueBoardTests(unittest.TestCase):
             errors = []
             rows = widget.pr_action_rows(pr(), NOW, errors)
         self.assertEqual(errors, ["Lint #4: forbidden"])
-        self.assertEqual([row.value for row in rows], ["success", "forbidden", "in progress",
-                                                       "in progress · Queue 10s · Build 1m 15s",
-                                                       "queued", "Not reported yet"])
+        self.assertEqual([(row.status, row.value) for row in rows], [
+            ("success", ""), ("", "forbidden"), ("in progress", ""),
+            ("in progress", "Queue 10s · Build 1m 15s"), ("queued", ""), ("", "Not reported yet"),
+        ])
 
     def test_no_runs_unavailable_and_empty_board_are_distinct(self):
         with patch.object(widget, "actions", return_value={"workflow_runs": []}):

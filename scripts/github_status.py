@@ -78,6 +78,7 @@ class Row(NamedTuple):
     label: str
     value: str
     url: str = ""
+    status: str = ""  # GitHub state, separate from free-form titles, timings and error messages.
 
 
 def state(item):
@@ -104,12 +105,12 @@ def job_row(job, now):
     start = None if waiting or job.get("conclusion") == "skipped" else job.get("started_at")
     queue = elapsed(job.get("created_at"), now if waiting else start)
     build = elapsed(start, now if status == "in_progress" else job.get("completed_at"))
-    return Row(job["name"], f"{state(job)} · Queue {queue} · Build {build}", job["html_url"])
+    return Row(job["name"], f"Queue {queue} · Build {build}", job["html_url"], state(job))
 
 
 def run_rows(run, now, errors=None):
     attempt = run["run_attempt"]
-    rows = [Row(f"{run['name']} #{run['run_number']} · attempt {attempt}", state(run), run["html_url"])]
+    rows = [Row(f"{run['name']} #{run['run_number']} · attempt {attempt}", "", run["html_url"], state(run))]
     try:
         data = actions(f"runs/{run['id']}/attempts/{attempt}/jobs", per_page=100)
     except ReadError as error:
@@ -208,13 +209,12 @@ def work_rows(item):
     rows = []
     for issue in issues:
         owners = ", ".join("@" + n["login"] for n in issue["assignees"]["nodes"])
-        rows.append(Row(f"Issue #{issue['number']} · {issue['state'].lower()}",
-                        issue["title"] + (f" · {owners}" if owners else ""), issue["url"]))
+        rows.append(Row(f"Issue #{issue['number']}", issue["title"] + (f" · {owners}" if owners else ""),
+                        issue["url"], issue["state"].lower() + " issue"))
     if not issues:
         rows.append(Row("Issue", "No linked closing issue"))
     for pr in prs:
-        status = pr_state(pr)
-        rows.append(Row(f"PR #{pr['number']} · {status}", pr["title"], pr["url"]))
+        rows.append(pr_row(pr))
     if not prs:
         rows.append(Row("Pull request", "No linked fixing PR yet"))
     if refs["totalCount"] > len(refs["nodes"]):
@@ -311,8 +311,25 @@ def snapshot(number, now):
     return sections, errors
 
 
+STATUS_TONES = {
+    "open": "success", "open issue": "success", "success": "success",
+    "merged": "done", "closed issue": "done",
+    "closed": "danger", "failure": "danger", "timed out": "danger", "startup failure": "danger",
+    "queued": "attention", "pending": "attention", "requested": "attention", "waiting": "attention",
+    "in progress": "attention", "action required": "attention",
+}
+
+
+def badge(status, text=None):
+    # Draft, cancelled/skipped and unknown states keep their label and use the neutral palette.
+    tone = STATUS_TONES.get(status, "neutral")
+    return f'<span class="badge {tone}">{escape(text or status)}</span>'
+
+
 def display(row):
     value = escape(row.value)
+    if row.status:
+        value = (badge(row.status) + " " + value).rstrip()
     addr = urlsplit(row.url)
     if addr.scheme == "https" and addr.netloc == "github.com":
         # The sandbox doesn't allow opening new windows. Reveal a source URL the reader can copy instead.
@@ -324,13 +341,17 @@ def pr_state(pr):
     return "draft" if pr["state"] == "OPEN" and pr["isDraft"] else pr["state"].lower()
 
 
+def pr_row(pr):
+    return Row(f"PR #{pr['number']}", pr["title"], pr["url"], pr_state(pr))
+
+
 def issue_panel(issue, workflows):
     links = issue["closedByPullRequestsReferences"]
     badges, pulls = [], []
     for pr in links["nodes"]:
-        label = f"PR #{pr['number']} · {escape(pr_state(pr))}"
-        badges.append(f'<span class="badge">{label}</span>')
-        source = display(Row(label, pr["title"], pr["url"]))
+        row = pr_row(pr)
+        badges.append(badge(row.status, f"{row.label} · {row.status}"))
+        source = display(row)
         jobs = "".join(display(row) for row in workflows[pr["url"]])
         pulls.append(f'<article><dl>{source}</dl><h4>GitHub Actions · {escape(pr["headRefOid"][:7])}</h4>'
                      f'<dl>{jobs}</dl></article>')
@@ -395,17 +416,12 @@ def render(number, now, sections, watching=False):
                           for title, rows in sections)
     refresh = '<meta http-equiv="refresh" content="30">' if watching and not board else ""
     mode = "Watching · checks every minute" if watching else "Snapshot"
+    style = Path(__file__).with_suffix(".css").read_text(encoding="utf-8")
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">{refresh}
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>GitHub status · {title}</title>
-<style>:root{{color-scheme:light dark;font:14px/1.5 system-ui}}body{{margin:1rem;overflow-wrap:anywhere}}
-h1{{font-size:1.2rem;margin:0}}header p,dt{{font-size:.86rem;opacity:.8}}section{{border-top:1px solid GrayText}}
-h2,h4{{font-size:1rem;margin-bottom:.3rem}}dl{{margin-top:.3rem}}dd{{margin:0 0 .55rem}}summary{{cursor:pointer}}
-.issue{{border:1px solid GrayText;border-radius:.5rem;padding:.6rem;margin:.5rem 0}}.issue[open]>summary{{font-weight:600}}
-.links{{display:block;font-size:.8rem;margin-left:1rem}}.badge{{background:Canvas;color:LinkText;margin-right:.4rem}}
-article{{margin:.7rem 0;padding-left:.65rem;border-left:3px solid GrayText}}summary:focus-visible{{outline:2px solid Highlight}}
-code{{font-size:.82rem;user-select:all}}footer{{font-size:.8rem;opacity:.8}}</style>
+<style>{style}</style>
 </head><body><main data-checked="{escape(now)}" data-live="{'yes' if watching else 'no'}">
-<header><h1>{REPO} · {title}</h1><p>{mode}<br>Checked {escape(now)}</p></header>
+<header><p>{REPO}</p><h1>{title}</h1><p>{mode}<br>Checked {escape(now)}</p></header>
 {cards}<footer>Expand a status to copy its GitHub URL.</footer></main><p id="notice" role="status"></p>
 {BOARD_REFRESH if board and watching else ""}</body></html>'''
 

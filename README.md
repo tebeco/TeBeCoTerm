@@ -86,7 +86,9 @@ PRs and pushes to `main` always report the required **macOS build and test** res
 
 Mixed changes take the highest applicable level. Update the path list if the build gains an input outside those locations. A failed routing or tooling check blocks merging. Neither opening nor merging a PR publishes a release; publishing is a separate, explicit version-tag operation.
 
-Agents opt in to GitHub auto-merge **only for PRs they create**, following [AGENTS.md](AGENTS.md). This requires the repository's **Allow auto-merge** setting. It does not change the required checks or opt human PRs in automatically.
+`main` uses semi-linear merges: the **Protect main** ruleset requires the PR branch to be up to date, so rebase a stale branch onto the latest `main` and let CI pass. **Allow merge commits** is the only enabled merge method: GitHub keeps the PR's commits and creates a merge commit. **Automatically delete head branches** removes eligible branches in this repository after merge, not local branches or branches in contributors' forks.
+
+**Allow auto-merge** is enabled, but it is opt-in per PR. Agents request it only for their own ready, same-repository PRs ([AGENTS.md](AGENTS.md)). Fork PRs use the same required checks, with approval to run CI for first-time contributors. Passing CI does not merge a PR. Someone with write access to this repository must choose to merge it or explicitly enable auto-merge.
 
 Dependabot checks Swift packages and GitHub Actions weekly; when updating SwiftTerm, also update its version, commit, and license in `Notices/` as applicable.
 

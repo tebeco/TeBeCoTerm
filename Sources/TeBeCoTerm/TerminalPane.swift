@@ -134,7 +134,11 @@ final class TerminalPane: NSView, LocalProcessTerminalViewDelegate {
     }
     private func replace(_ old: NSView, by new: NSView) {
         new.frame = old.frame
-        if old === root { root = new }
+        if old === root {
+            // NSSplitView disables mask translation for arranged subviews; the tab host sizes its root by frame.
+            new.translatesAutoresizingMaskIntoConstraints = true
+            root = new
+        }
         if let parent = old.superview as? NSSplitView, let index = parent.arrangedSubviews.firstIndex(of: old) {
             old.removeFromSuperview(); parent.insertArrangedSubview(new, at: index)
         } else { old.superview?.replaceSubview(old, with: new) }

@@ -55,9 +55,9 @@ In Claude Code use `/create-issue`, `/show-backlog`, `/process-issues`, or `/ana
 
 ### GitHub status in FreeHand’s right pane
 
-In a trusted checkout, invoke [**`/github-status`**](.agents/skills/github-status/SKILL.md) while processing an issue, or give it a number, e.g. **`/github-status 3 --watch`**. Click **Open GitHub status** in the reply: FreeHand web/desktop opens the card beside the conversation. It follows the issue’s linked PR, shows each Actions job’s queue and build time, and reports the packaged version once GitHub publishes the release ZIP and checksum. If a package was tagged later, the card checks whether the latest published version contains the PR’s merge commit.
+Run [**`/github-status`**](.agents/skills/github-status/SKILL.md) with **no arguments**, even on `main`. Click **Open GitHub issue board** to open the canvas in FreeHand web/desktop’s right pane. It lists open issues and recently closed ones with their linked PRs. **Click an issue in the pane** to see each PR’s GitHub Actions workflows, run results, and jobs with queue/build times. No PR or no runs yet is shown explicitly.
 
-The default is a snapshot; `--watch` refreshes about once a minute for up to 30 snapshots. Ask to stop the watch to freeze the card. Requires Python 3 and authenticated `gh` with read access; it never changes GitHub or starts a web server. The terminal-only FreeHand UI has no right pane. To generate the same HTML directly: `python3 scripts/github_status.py 3 --output /path/to/status.html`.
+Use **`/github-status --watch`** for a live board (about once a minute, up to 30 snapshots). For a focused card with review and packaging details, use **`/github-status 3`**. Both are read-only and require Python 3 and authenticated `gh`. The terminal-only UI has no side pane; generate the same board directly with `python3 scripts/github_status.py --output /path/to/board.html`.
 
 ## Using the app
 

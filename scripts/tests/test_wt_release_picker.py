@@ -1,0 +1,68 @@
+import io
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import Mock, patch
+
+from scripts import wt_release_picker as picker
+
+
+def release(tag, **fields):
+    return {"tag_name": tag, "draft": False, "prerelease": False,
+            "published_at": "2026-07-01T04:00:00Z", **fields}
+
+
+def screen(*keys):
+    window = Mock()
+    window.getmaxyx.return_value = (5, 80)  # Only two visible rows; exercise scrolling.
+    window.getch.side_effect = keys
+    return window
+
+
+class PickerTests(unittest.TestCase):
+    def setUp(self):
+        self.releases = [release("v1.20.8.0"), release("v2.3.120.0"),
+                         release("v2.3.20", prerelease=True), release("v10.0.0.0"),
+                         release("v3.20.0.0", draft=True), release("v2.3.20", prerelease=True),
+                         release("1904.29002", name="Color Tool")]
+        self.rows = picker.release_catalog(self.releases)[::-1]
+
+    def test_noninteractive_list_searches_for_literal_text_anywhere_in_tags(self):
+        with patch.object(picker, "fetch_releases", return_value=self.releases), \
+             patch.object(picker.curses, "wrapper") as tui, redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(picker.main(["--list", ".20"]), 0)
+        self.assertEqual([line.split()[:2] for line in out.getvalue().splitlines()],
+                         [["v2.3.20", "prerelease"], ["v1.20.8.0", "stable"]])
+        tui.assert_not_called()
+
+    def test_filter_backspace_and_arrows_select_both_endpoints(self):
+        # Enter on zero matches does not choose anything; Backspace restores both candidates.
+        keys = [*map(ord, ".20x"), 10, 127, picker.curses.KEY_DOWN, 10, *map(ord, ".20"), 10]
+        self.assertEqual(picker.pick_range(screen(*keys), self.rows), ("v1.20.8.0", "v2.3.20"))
+
+    def test_scrolling_and_moving_back_up(self):
+        down = picker.curses.KEY_DOWN
+        window = screen(down, down, down, picker.curses.KEY_UP, 10)
+        self.assertEqual(picker.choose(window, "Select", self.rows), "v2.3.20")
+
+    def test_only_strictly_newer_versions_can_be_selected_as_to(self):
+        rows = picker.release_catalog(self.releases + [release("v2.3.20.0")])[::-1]
+        with patch.object(picker, "choose", side_effect=["v2.3.20", "v10.0.0.0"]) as choose:
+            picker.pick_range(None, rows)
+        self.assertNotIn("v10.0.0.0", [r["tag"] for r in choose.call_args_list[0].args[2]])
+        self.assertEqual([r["tag"] for r in choose.call_args_list[1].args[2]],
+                         ["v10.0.0.0", "v2.3.120.0"])
+
+    def test_cancel_at_either_prompt_and_insufficient_catalog(self):
+        for keys in [(27,), (10, 27)]:
+            self.assertIsNone(picker.pick_range(screen(*keys), self.rows))
+        for rows in [[], self.rows[:1]]:
+            with self.assertRaisesRegex(ValueError, "two distinct"):
+                picker.pick_range(screen(), rows)
+
+    def test_no_terminal_fails_without_fetching_or_printing_a_selection(self):
+        with patch('sys.stdin', io.StringIO()), patch.object(picker, "fetch_releases") as fetch, \
+             redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+            self.assertNotEqual(picker.main([]), 0)
+        fetch.assert_not_called()
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("--list", err.getvalue())

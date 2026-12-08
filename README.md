@@ -20,6 +20,18 @@ From the repo root, run `make wt-stable-releases`, or invoke the repo skill as `
 
 The command needs Python 3 and internet access, not Xcode or a GitHub login. If GitHub rate-limits anonymous requests, retry later or supply `GH_TOKEN`.
 
+### Plan a Windows Terminal release range
+
+Run **`make wt-release-plan` in your terminal**. Pick **FROM** (excluded), then **TO** (included) from the published WT versions, newest first. Type to filter anywhere in the tag: `.20` matches both `v1.20.…` and `v2.3.20`. Use **↑/↓** to move, **Backspace** to edit, **Enter** to select, or **Esc** to cancel. The picker only prints a command to paste into Codex or Claude Code. For a searchable plain list without a TTY, run `python3 -B -m scripts.wt_release_picker --list '.20'`.
+
+You can still give the [planning skill](.agents/skills/wt-release-plan/SKILL.md) explicit tags: `$wt-release-plan v1.24.12741.0 v1.25.2733.0 --dry-run` (Claude Code: `/wt-release-plan …`). It reads all releases in the range, including previews. `--dry-run` drafts everything without GitHub writes; otherwise the range Meta indexes three separate outcomes:
+
+| Release note | What goes into the backlog |
+| --- | --- |
+| **Addition** | One `wt-release-feature` sub-issue per applicable missing feature. Find these first with `gh issue list --label wt-release-feature`. |
+| **Upstream fix** | A plausible local failure can get a `wt-maybe-bug` verification sub-issue. `process-issues` checks the current default branch: only a confirmed local defect gets `bug`; verified unaffected/already fixed needs no patch, and inconclusive stays neutral. |
+| **Breaking change** | A linked **breaking-changes Meta per WT version** with breaking entries. Record local impact or why it is Windows-only; defer implementation unless a maintainer prioritizes a specific change. |
+
 ## Working on GitHub issues in parallel
 
 [Interaction bug tracker #12](https://github.com/tebeco/TeBeCoTerm/issues/12) is an index, not a queue. Pick any open child; each describes `now:` and `after:` and can have its own PR.

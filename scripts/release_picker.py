@@ -4,14 +4,14 @@ import argparse
 import curses
 import sys
 
-from .wt_release_notes import release_catalog, version_key
-from .wt_stable_releases import fetch_releases, in_series, series_key
+from .github_releases import NUMERIC_TAG, fetch_releases, in_series, repository, series_key
+from .release_notes import ReleaseCatalog
 
 
 def matching(rows, query):
     series = series_key(query)
     if series is not None:
-        return [row for row in rows if in_series(row["tag"], series)]
+        return [row for row in rows if NUMERIC_TAG.fullmatch(row["tag"]) and in_series(row["tag"], series)]
     needle = query.casefold()
     return [row for row in rows if needle in row["tag"].casefold()]
 
@@ -60,50 +60,52 @@ def choose(screen, title, rows):
         # KEY_RESIZE redraws using the new dimensions on the next iteration.
 
 
-def pick_range(screen, rows):
+def pick_range(screen, catalog):
+    rows = catalog.rows[::-1]
     # The catalog is newest first here. Don't offer a FROM with no possible TO.
-    if not rows or version_key(rows[0]["tag"]) == version_key(rows[-1]["tag"]):
-        raise ValueError("need two distinct published stable WT versions to plan a range")
-    newest = version_key(rows[0]["tag"])
-    starts = [r for r in rows if version_key(r["tag"]) < newest]
+    if not rows or catalog.key(rows[0]["tag"]) == catalog.key(rows[-1]["tag"]):
+        raise ValueError("need two distinct published stable releases to plan a range")
+    newest = catalog.key(rows[0]["tag"])
+    starts = [r for r in rows if catalog.key(r["tag"]) < newest]
     start = choose(screen, "1/2  FROM - already accounted for (excluded)", starts)
     if start is None:
         return None
-    lower = version_key(start)
-    ends = [r for r in rows if version_key(r["tag"]) > lower]
+    lower = catalog.key(start)
+    ends = [r for r in rows if catalog.key(r["tag"]) > lower]
     end = choose(screen, f"2/2  TO - include changes after {start} through:", ends)
     return (start, end) if end else None
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("repo", type=repository, metavar="ORG/NAME", help="GitHub repository to read")
     parser.add_argument("--list", nargs="?", const="", metavar="TEXT",
                         help="list a major or major.minor series (e.g. v1.x or 1.1.*), or search for literal text")
     args = parser.parse_args(argv)
     if args.list is None:
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Open 'make wt-release-plan' in your terminal, list versions with "
-                  "'python3 -B -m scripts.wt_release_picker --list [TEXT]', or pass FROM TO "
-                  "directly to the wt-release-plan skill.", file=sys.stderr)
+            print(f"Open 'make release-plan REPO={args.repo}' in your terminal, list versions with "
+                  f"'python3 -B -m scripts.release_picker {args.repo} --list [TEXT]', or pass FROM TO "
+                  f"directly to /release plan {args.repo}.", file=sys.stderr)
             return 2
-        print("Fetching stable Windows Terminal versions...", file=sys.stderr, flush=True)
+        print(f"Fetching stable releases from {args.repo}...", file=sys.stderr, flush=True)
     try:
-        rows = release_catalog(fetch_releases())[::-1]
+        catalog = ReleaseCatalog(args.repo, fetch_releases(args.repo))
         if args.list is not None:
-            found = matching(rows, args.list)
-            print("\n".join(map(version_line, found)) or "No matching published stable WT versions.")
+            found = matching(catalog.rows[::-1], args.list)
+            print("\n".join(map(version_line, found)) or f"No matching published stable releases for {args.repo}.")
             return 0
-        pair = curses.wrapper(pick_range, rows)
+        pair = curses.wrapper(pick_range, catalog)
     except KeyboardInterrupt:
         return 130
     except (curses.error, OSError, ValueError, TypeError, KeyError) as error:
-        print(f"Cannot select WT versions: {error}", file=sys.stderr)
+        print(f"Cannot select releases from {args.repo}: {error}", file=sys.stderr)
         return 1
     if pair is None:
         print("Selection cancelled.", file=sys.stderr)
         return 130
     start, end = pair
-    print(f"Codex:       $wt-release-plan {start} {end}\nClaude Code: /wt-release-plan {start} {end}")
+    print(f"Codex:       $release-plan {args.repo} {start} {end}\nClaude Code: /release plan {args.repo} {start} {end}")
     return 0
 
 

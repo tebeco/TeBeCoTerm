@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 
-RENDER = Path(__file__).resolve().parents[2] / '.agents/skills/wt-release-plan/render_report.py'
+RENDER = Path(__file__).resolve().parents[2] / '.agents/skills/release-plan/render_report.py'
 RELEASE = 'https://github.com/microsoft/terminal/releases/tag/'
 
 
@@ -25,7 +25,7 @@ class ReleaseReportTests(unittest.TestCase):
         fix = {'feature': 'Title', 'kind': 'fix', 'text': 'Keep the <old> title.'}
         self.preview = RELEASE + 'v1.3.0.0'
         self.change = 'https://github.com/microsoft/terminal/pull/42'
-        self.review = {'from': 'v1.1.0', 'to': self.tags[-1],
+        self.review = {'repository': 'microsoft/terminal', 'from': 'v1.1.0', 'to': self.tags[-1],
                        'features': {'Title': 'Set a title.', 'Clipboard': 'Copy and paste.'},
                        'releases': {self.tags[0]: [dict(fix, changes=[self.change])], self.tags[1]: [],
                                     self.tags[2]: [dict(fix, supporting=[self.preview]),
@@ -93,3 +93,18 @@ class ReleaseReportTests(unittest.TestCase):
                 self.assertNotEqual(self.generate().returncode, 0)
                 self.assertFalse(self.out.exists())
             obj[key] = old
+
+    def test_other_repository_is_identified_in_both_views_and_cannot_reuse_a_foreign_review(self):
+        repo = 'example/editor'
+        for row in self.notes:
+            row['url'] = row['url'].replace('microsoft/terminal', repo)
+        self.assertNotEqual(self.generate().returncode, 0)
+        self.assertFalse(self.out.exists())
+        self.review.update(repository=repo, **{'from': 'spring-release'})
+        run = self.generate()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        for view in ('features', 'releases'):
+            for ext in ('html', 'md'):
+                contents = (self.out / f'{view}.{ext}').read_text()
+                self.assertIn(f'{repo} by ', contents)
+                self.assertNotIn('Windows Terminal by ', contents)

@@ -39,8 +39,8 @@ class ScopeTests(unittest.TestCase):
         self.commit('.agents/skills/process-issues/SKILL.md', '.claude/skills/process-issues',
                     'README.md', 'AGENTS.md', 'docs/build.md', '.gitignore', '.github/dependabot.yml',
                     'scripts/issue-lease.sh', 'scripts/tests/test_lease.py', 'scripts/github_status.py',
-                    'scripts/github_status.css', 'scripts/wt_release_notes.py',
-                    'scripts/wt_release_picker.py', 'scripts/wt_stable_releases.py')
+                    'scripts/github_status.css', 'scripts/github_releases.py', 'scripts/release_notes.py',
+                    'scripts/release_picker.py', 'scripts/wt_stable_releases.py')
         self.assertEqual(self.scope('HEAD^...HEAD'), 'tooling')
 
     def test_tests_only_and_mixed_changes(self):

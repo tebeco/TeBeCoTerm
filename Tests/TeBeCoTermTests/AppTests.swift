@@ -49,6 +49,50 @@ final class AppTests: XCTestCase {
         let closed = await waitUntil { workspace.tabs.count == 2 }; XCTAssertTrue(closed)
         workspace.window?.close(); let stopped = await waitUntil { !original.terminal.process.running }; XCTAssertTrue(stopped)
     }
+    @MainActor func testClosingSplitRestoresSurvivingTerminalViewport() async throws {
+        _ = NSApplication.shared
+        let script = #"while read -r line; do [ "$line" = exit ] && exit 0; echo "reply:$line"; done"#
+        let shell = Profile(name: "shell", executable: "/bin/sh", arguments: ["-c", script], startingDirectory: "/tmp")
+        for vertical in [true, false] {
+            let workspace = Workspace(); defer { workspace.window?.close() }
+            let window = try XCTUnwrap(workspace.window); window.orderBack(nil)
+            workspace.newTab(shell)
+            let tab = try XCTUnwrap(workspace.selected), original = tab.active
+            let pid = original.terminal.process.shellPid
+            func viewport(_ pane: TerminalPane) -> NSRect {
+                // The assigned frame can look right until AppKit lays out the promoted view.
+                window.contentView?.layoutSubtreeIfNeeded()
+                return pane.terminal.convert(pane.terminal.visibleRect, to: nil)
+            }
+            func typeLine(_ text: String) throws {
+                let input = try XCTUnwrap(window.firstResponder as? NSTextInputClient)
+                input.insertText(text + "\r", replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+            func output() -> String { String(decoding: original.terminal.getBufferAsData(), as: UTF8.self) }
+            let full = viewport(original)
+            XCTAssertGreaterThan(full.width, 0); XCTAssertGreaterThan(full.height, 0)
+            try typeLine("before")
+            let wroteBefore = await waitUntil { output().contains("reply:before") }; XCTAssertTrue(wroteBefore)
+
+            workspace.split(vertical: vertical)
+            let sibling = tab.active, half = viewport(sibling)
+            workspace.split(vertical: !vertical)
+            workspace.closeActive()
+            XCTAssertTrue(window.firstResponder === sibling.terminal)
+            XCTAssertEqual(viewport(sibling), half)
+
+            if vertical {
+                try typeLine("exit")
+                let closed = await waitUntil { tab.panes.count == 1 }; XCTAssertTrue(closed)
+            } else { workspace.closeActive() }
+            XCTAssertTrue(window.firstResponder === original.terminal)
+            XCTAssertEqual(viewport(original), full)
+            XCTAssertEqual(original.terminal.process.shellPid, pid)
+            try typeLine("after")
+            let wroteAfter = await waitUntil { output().contains("reply:after") }; XCTAssertTrue(wroteAfter)
+            XCTAssertTrue(output().contains("reply:before"))
+        }
+    }
     @MainActor func testResizingUpdatesPTYAndPaletteRunsSelectedAction() async throws {
         _ = NSApplication.shared
         let workspace = Workspace(); defer { workspace.window?.close() }

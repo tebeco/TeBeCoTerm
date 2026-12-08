@@ -111,15 +111,15 @@ See [Notices/Upstream.txt](Notices/Upstream.txt) for the exact reference commit 
 
 ## CI and releases
 
-PRs and pushes to `main` always report the required **macOS build and test** result, but most repository edits don't need a Mac. CI compares the whole PR against its merge base (or the before/after trees of a push) and runs the Python tooling tests on Linux. Then [the routing script](scripts/ci-scope.sh) selects:
+PRs and pushes to `main` always report the required **macOS build and test** result. The Linux job compares the whole PR against its merge base (or the before/after trees of a push) and runs `make test-tools` for the Python repository tools. It does not build the Swift app. [The routing script](scripts/ci-scope.sh) selects the native checks, which use Xcode 26.2 on `macos-26` with the dependencies pinned in `Package.resolved`:
 
-| Changed paths | Additional work |
+| Changed paths | Native validation |
 | --- | --- |
-| App sources/resources, Swift package or lockfile, bundle metadata, license/notices, Makefile, build/verification/packaging scripts, or the CI/release workflow itself | `make ci` on macOS: Swift tests, release build, bundle and signature verification |
-| Swift tests only (possibly alongside docs/tools) | Swift tests on macOS, no release bundle |
-| Skills, agent instructions, README or other repo tooling only | No macOS runner or app build |
+| App sources/resources, SwiftPM manifests or lockfile, bundle metadata, license/notices, build or CI inputs, or any unrecognized path | `make ci-app`: Swift tests, release build, bundle and signature verification |
+| `Tests/` only (possibly alongside docs/tools) | `make test-swift`: Swift tests on macOS, no release bundle |
+| Known docs and tooling only (e.g. top-level Markdown, `docs/`, skills, or the listed repo scripts) | No macOS runner or app build |
 
-Mixed changes take the highest applicable level. Update the path list if the build gains an input outside those locations. A failed routing or tooling check blocks merging. Neither opening nor merging a PR publishes a release; publishing is a separate, explicit version-tag operation.
+Paths outside the docs, tooling and test exemptions get the full app check, even in a mixed change. A failed routing or tooling check blocks merging. `make ci` runs both the tooling and full app checks locally and for releases. Neither opening nor merging a PR publishes a release; publishing is a separate, explicit version-tag operation.
 
 `main` uses semi-linear merges: the **Protect main** ruleset requires the PR branch to be up to date, so rebase a stale branch onto the latest `main` and let CI pass. **Allow merge commits** is the only enabled merge method: GitHub keeps the PR's commits and creates a merge commit. **Automatically delete head branches** removes eligible branches in this repository after merge, not local branches or branches in contributors' forks.
 

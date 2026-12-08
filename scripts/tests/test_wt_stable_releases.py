@@ -46,6 +46,17 @@ class WTReleasesTests(unittest.TestCase):
                 self.assertEqual(out.getvalue().strip(),
                                  f"- {expected} (2026-07-01)  {wt.RELEASES}/tag/{expected}")
 
+    def test_all_major_and_minor_aliases_select_the_latest_stable_in_that_series(self):
+        entries = [release(tag) for tag in ["v10.1.1.0", "v1.9.50.0", "v1.10.2.0", "v1.1.9.0", "v1.1.12.0"]]
+        entries += [release("v1.11.1.0", prerelease=True), release("v1.1.20.0", draft=True)]
+        for selectors, expected in [(("1", "1.*", "1.x", "v1", "v1.*", "v1.x"), "v1.10.2.0"),
+                                    (("1.1", "1.1.*", "1.1.x", "v1.1", "v1.1.*", "v1.1.x"), "v1.1.12.0")]:
+            for selector in selectors:
+                with self.subTest(selector=selector), patch.object(wt, "fetch_releases", return_value=entries), \
+                     redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                    self.assertEqual(wt.main([selector]), 0)
+                    self.assertEqual(out.getvalue().split()[1], expected)
+
     def test_no_matching_stable_release_is_an_error(self):
         with patch.object(wt, "fetch_releases", return_value=[release("v1.25.99.0", prerelease=True)]), \
              redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:

@@ -43,6 +43,14 @@ class PickerTests(unittest.TestCase):
                                  ["v1.25.10.0", "v1.25.10", "v1.25.9.0"])
                 self.assertEqual(picker.choose(screen(*map(ord, query), 10), "Select", rows), "v1.25.10.0")
 
+    def test_major_filter_matches_a_whole_component_not_a_substring(self):
+        tags = ["v1.1.10.0", "v1.10.2.0", "v10.1.1.0", "v11.0.0.0"]
+        rows = picker.release_catalog(release(tag) for tag in tags)[::-1]
+        for query in ("1", "1.*", "1.x", "v1", "v1.*", "v1.x"):
+            with self.subTest(query=query):
+                self.assertEqual([r["tag"] for r in picker.matching(rows, query)], [tags[1], tags[0]])
+                self.assertEqual(picker.choose(screen(*map(ord, query), 10), "Select", rows), tags[1])
+
     def test_filter_backspace_and_arrows_select_both_endpoints(self):
         # Enter on zero matches does not choose anything; Backspace restores both candidates.
         keys = [*map(ord, ".20x"), 10, 127, picker.curses.KEY_DOWN, 10, *map(ord, ".20"), 10]

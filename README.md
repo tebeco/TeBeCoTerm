@@ -55,7 +55,7 @@ Numeric catalogs use version order and the series selectors above. An exact upst
 
 ## Working on GitHub issues in parallel
 
-Pick any child of [interaction tracker #12](https://github.com/tebeco/TeBeCoTerm/issues/12) to work just that issue. Or pass a tracker number: `/process-issues 35` processes its eligible children one at a time. Each fix gets its own PR; the worker waits for it to merge before starting the next fix and reports any children still blocked.
+Pick any child of [interaction tracker #12](https://github.com/tebeco/TeBeCoTerm/issues/12) to work just that issue. Or pass a tracker number: `/process-issues 35` processes eligible leaves one at a time, working through each subtree in order before moving to its next sibling. Each fix gets its own PR; the worker waits for it to merge before starting the next fix and reports any children still blocked.
 
 | Repo skill | Example in Codex | What it does |
 | --- | --- | --- |

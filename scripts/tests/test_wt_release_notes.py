@@ -39,9 +39,20 @@ class ReleaseNotesTests(unittest.TestCase):
                 self.assertEqual([row["tag"] for row in json.loads(out.getvalue())], ["v1.25.9.1", end])
                 self.assertIn(f"({start}, {end}]", err.getvalue())
 
+    def test_major_selector_is_latest_published_at_either_endpoint(self):
+        tags = ["v1.1.5.0", "v1.10.1.0", "v2.0.1.0", "v11.1.1.0"]
+        entries = [release(tag) for tag in tags] + [release("v1.10.2", prerelease=True), release("v1.11.1.0", draft=True)]
+        for lower, upper, first, last in [("v1.1.x", "1", tags[0], "v1.10.2"),
+                                          ("1.*", "v2.x", "v1.10.2", tags[2])]:
+            with self.subTest(lower=lower, upper=upper):
+                start, end, rows = wt.resolved_notes(lower, upper, entries)
+                self.assertEqual((start, end), (first, last))
+                self.assertEqual(rows[-1]["tag"], end)
+                self.assertNotIn(start, [r["tag"] for r in rows])
+
     def test_unknown_malformed_and_collapsed_series_fail(self):
         entries = [release("v1.25.9.0"), release("v1.26.1.0")]
-        for lower, upper in [("1.2", "1.26"), ("1.25.9", "1.26"), ("1.*", "1.26"),
+        for lower, upper in [("1.2", "1.26"), ("1.25.9", "1.26"), ("1.*.x", "1.26"), ("3.x", "1.26"),
                              ("1.25", "1.26*"), ("1.25", "1.26.*.0"), ("1.25", "1.25.*"),
                              ("1.26.*", "1.25")]:
             with self.subTest(lower=lower, upper=upper), self.assertRaises(ValueError):

@@ -5,13 +5,13 @@ import curses
 import sys
 
 from .wt_release_notes import release_catalog, version_key
-from .wt_stable_releases import fetch_releases, series_key
+from .wt_stable_releases import fetch_releases, in_series, series_key
 
 
 def matching(rows, query):
     series = series_key(query)
     if series is not None:
-        return [row for row in rows if version_key(row["tag"])[:2] == series]
+        return [row for row in rows if in_series(row["tag"], series)]
     needle = query.casefold()
     return [row for row in rows if needle in row["tag"].casefold()]
 
@@ -78,7 +78,7 @@ def pick_range(screen, rows):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", nargs="?", const="", metavar="TEXT",
-                        help="list a MAJOR.MINOR[.*] series or search for literal text in tags")
+                        help="list a major or major.minor series (e.g. v1.x or 1.1.*), or search for literal text")
     args = parser.parse_args(argv)
     if args.list is None:
         if not (sys.stdin.isatty() and sys.stdout.isatty()):

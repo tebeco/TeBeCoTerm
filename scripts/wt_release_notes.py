@@ -62,7 +62,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true", help="list tags, dates, channels and URLs instead of notes")
     parser.add_argument("start", metavar="FROM", help="excluded tag, release series or MAJOR.MINOR.0 numeric floor")
-    parser.add_argument("end", metavar="TO", help="inclusive tag or series (e.g. 1.25.x)")
+    parser.add_argument("end", metavar="TO", help="inclusive tag or series (e.g. v1, 1.*, or 1.1.x)")
     args = parser.parse_args(argv)
     try:
         resolve = resolved_range if args.list else resolved_notes

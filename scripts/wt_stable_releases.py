@@ -49,22 +49,27 @@ def version(tag):
 
 
 def series_key(selector):
-    match = re.fullmatch(r"v?([0-9]+)\.([0-9]+)(?:\.[*xX])?", selector)
-    return tuple(map(int, match.groups())) if match else None
+    """Return the one or two numeric components of a series, or None for other input."""
+    match = re.fullmatch(r"v?([0-9]+(?:\.[0-9]+)?)(?:\.[*xX])?", selector)
+    return tuple(map(int, match[1].split("."))) if match else None
+
+
+def in_series(tag, series):
+    return version(tag)[:len(series)] == series
 
 
 def resolve_tag(selector, tags):
-    """Resolve an exact tag or a major.minor series (optionally ending in .* or .x) within the caller's eligible tags."""
+    """Resolve an exact tag or the highest matching version among the eligible tags."""
     series = series_key(selector)
     if series is not None:
-        matches = (tag for tag in tags if version(tag)[:2] == series)
+        matches = (tag for tag in tags if in_series(tag, series))
         latest = max(matches, key=version, default=None)
         if latest is not None:
             return latest
     else:
         tag = selector if selector.startswith("v") else "v" + selector
         if not WT_TAG.fullmatch(tag):
-            raise ValueError(f"expected an exact WT tag, MAJOR.MINOR, MAJOR.MINOR.x or MAJOR.MINOR.*, got {selector!r}")
+            raise ValueError(f"expected a WT tag or MAJOR[.MINOR] with optional .* or .x, got {selector!r}")
         if tag in tags:
             return tag
     raise ValueError(f"no matching published WT release for {selector!r}")
@@ -103,7 +108,7 @@ def report(pin, releases):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("selector", nargs="?", metavar="VERSION",
-                        help="look up an exact stable release or the latest in MAJOR.MINOR[.*]")
+                        help="look up an exact stable tag or the latest in a series (e.g. 1, v1.x, 1.1, v1.1.*)")
     args = parser.parse_args(argv)
     try:
         if args.selector is None:

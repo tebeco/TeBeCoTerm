@@ -123,7 +123,11 @@ Mixed changes take the highest applicable level. Update the path list if the bui
 
 `main` uses semi-linear merges: the **Protect main** ruleset requires the PR branch to be up to date, so rebase a stale branch onto the latest `main` and let CI pass. **Allow merge commits** is the only enabled merge method: GitHub keeps the PR's commits and creates a merge commit. **Automatically delete head branches** removes eligible branches in this repository after merge, not local branches or branches in contributors' forks.
 
-**Allow auto-merge** is enabled, but it is opt-in per PR. Agents request it only for their own ready, same-repository PRs ([AGENTS.md](AGENTS.md)). Fork PRs use the same required checks, with approval to run CI for first-time contributors. Passing CI does not merge a PR. Someone with write access to this repository must choose to merge it or explicitly enable auto-merge.
+**Allow auto-merge** is enabled, but it is opt-in per PR. Agents request it only for their own ready, same-repository PRs ([AGENTS.md](AGENTS.md)). Passing CI does not merge a PR. Someone with write access to this repository must choose to merge it or explicitly enable auto-merge.
+
+Fork PRs use the same required checks. In **Settings → Actions → General**, keep **Require approval for all external contributors** selected. To verify the gate, check a fork PR from an external contributor whose earlier PR was merged: it must wait for approval with no CI jobs started.
+
+Before selecting **Approve and run workflows**, review the changes that will run, including workflow YAML and any job-level `cache-mode` overrides. Review at merge time is too late. If a cache must stay confidential even after a mistaken approval, keep it outside this repository and inaccessible to fork PR jobs.
 
 Dependabot checks Swift packages and GitHub Actions weekly; when updating SwiftTerm, also update its version, commit, and license in `Notices/` as applicable.
 

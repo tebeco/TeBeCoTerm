@@ -25,21 +25,21 @@ To look up a single stable release, use `$wt-stable-releases v1` or `python3 -B 
 | Major **1**, across all its minor versions | `1`, `1.*`, `1.x`, `v1`, `v1.*`, `v1.x` |
 | Major **1**, minor **1** only | `1.1`, `1.1.*`, `1.1.x`, `v1.1`, `v1.1.*`, `v1.1.x` |
 
-“Latest” means the highest numeric version in that series, not the most recent publication date. `1` does not match `10`; `1.1` does not match `1.10`. Stable lookups exclude previews; the planner includes published previews. Quote selectors containing `*` in the shell.
+“Latest” means the highest numeric version in that series, not the most recent publication date. `1` does not match `10`; `1.1` does not match `1.10`. The stable lookup, release planner and picker all skip prereleases (including previews and canaries) and drafts. Quote selectors containing `*` in the shell.
 
 The command needs Python 3 and internet access, not Xcode or a GitHub login. If GitHub rate-limits anonymous requests, retry later or supply `GH_TOKEN`.
 
 ### Plan a Windows Terminal release range
 
-Run **`make wt-release-plan` in your terminal**. Pick **FROM** (excluded), then **TO** (included) from the published WT versions, newest first. Type a series selector (e.g. `v1` or `1.25.x`) to browse its builds, newest first; other text matches anywhere in the tag: `.20` matches both `v1.20.…` and `v2.3.20`. Use **↑/↓** to move, **Backspace** to edit, **Enter** to select, or **Esc** to cancel. The picker only prints a command to paste into Codex or Claude Code. For a searchable plain list without a TTY, run `python3 -B -m scripts.wt_release_picker --list '.20'`.
+Run **`make wt-release-plan` in your terminal**. Pick **FROM** (excluded), then **TO** (included) from the published stable WT versions, newest first. Type a series selector (e.g. `v1` or `1.25.x`) to browse its builds, newest first; other text matches anywhere in the tag: `.20` matches both `v1.20.…` and `v2.3.20`. Use **↑/↓** to move, **Backspace** to edit, **Enter** to select, or **Esc** to cancel. The picker only prints a command to paste into Codex or Claude Code. For a searchable plain list without a TTY, run `python3 -B -m scripts.wt_release_picker --list '.20'`.
 
-To list **every published build** from 1.0 through 1.25 (stable, servicing and preview), use `$wt-release-plan 1.0.0 1.25.x --list` or run:
+To list **every stable release** from 1.0 through 1.25, including servicing releases, use `$wt-release-plan 1.0.0 1.25.x --list` or run:
 
 ```sh
 python3 -B -m scripts.wt_release_notes --list 1.0.0 1.25.x
 ```
 
-To plan the same range, use `$wt-release-plan 1.0.0 1.25.x --dry-run` (Claude Code: `/wt-release-plan …`). The [planning skill](.agents/skills/wt-release-plan/SKILL.md) excludes `FROM` and includes `TO`: `1.0.0` is a numeric lower bound, not a required published tag. A major or major.minor selector on either endpoint means the highest published build in that series. Exact tags still work, e.g. `$wt-release-plan v1.24.12741.0 v1.25.2733.0 --dry-run`. `--dry-run` drafts everything without GitHub writes; otherwise the range Meta indexes three separate outcomes:
+To plan the same range, use `$wt-release-plan 1.0.0 1.25.x --dry-run` (Claude Code: `/wt-release-plan …`). The [planning skill](.agents/skills/wt-release-plan/SKILL.md) excludes `FROM` and includes `TO`: `1.0.0` is a numeric lower bound, not a required published tag. A major or major.minor selector on either endpoint means the highest stable build in that series. A preview-only series or exact prerelease tag does not match. Exact stable tags still work, e.g. `$wt-release-plan v1.24.12741.0 v1.25.2733.0 --dry-run`. `--dry-run` drafts everything without GitHub writes; otherwise the range Meta indexes three separate outcomes:
 
 | Release note | What goes into the backlog |
 | --- | --- |

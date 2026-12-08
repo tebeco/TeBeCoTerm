@@ -1,4 +1,4 @@
-"""Pick FROM and TO in a terminal and print the release-planning skill invocation."""
+"""Pick stable FROM and TO releases in a terminal and print the release-planning skill invocation."""
 
 import argparse
 import curses
@@ -63,7 +63,7 @@ def choose(screen, title, rows):
 def pick_range(screen, rows):
     # The catalog is newest first here. Don't offer a FROM with no possible TO.
     if not rows or version_key(rows[0]["tag"]) == version_key(rows[-1]["tag"]):
-        raise ValueError("need two distinct published WT versions to plan a range")
+        raise ValueError("need two distinct published stable WT versions to plan a range")
     newest = version_key(rows[0]["tag"])
     starts = [r for r in rows if version_key(r["tag"]) < newest]
     start = choose(screen, "1/2  FROM - already accounted for (excluded)", starts)
@@ -86,12 +86,12 @@ def main(argv=None):
                   "'python3 -B -m scripts.wt_release_picker --list [TEXT]', or pass FROM TO "
                   "directly to the wt-release-plan skill.", file=sys.stderr)
             return 2
-        print("Fetching published Windows Terminal versions...", file=sys.stderr, flush=True)
+        print("Fetching stable Windows Terminal versions...", file=sys.stderr, flush=True)
     try:
         rows = release_catalog(fetch_releases())[::-1]
         if args.list is not None:
             found = matching(rows, args.list)
-            print("\n".join(map(version_line, found)) or "No matching published WT versions.")
+            print("\n".join(map(version_line, found)) or "No matching published stable WT versions.")
             return 0
         pair = curses.wrapper(pick_range, rows)
     except KeyboardInterrupt:

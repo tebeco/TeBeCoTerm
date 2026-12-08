@@ -1,11 +1,11 @@
-"""Read the full published Windows Terminal release notes in (FROM, TO], in version order."""
+"""Read the full stable Windows Terminal release notes in (FROM, TO], in version order."""
 
 import argparse
 import json
 import re
 import sys
 
-from .wt_stable_releases import NONSTABLE, RELEASES, WT_TAG, fetch_releases, resolve_tag, version
+from .wt_stable_releases import RELEASES, WT_TAG, fetch_releases, is_published_stable, resolve_tag, version
 
 
 def version_key(tag):
@@ -13,14 +13,13 @@ def version_key(tag):
 
 
 def release_catalog(releases):
-    """One row per published WT tag, oldest version first, shared with the picker."""
+    """One row per published stable WT tag, oldest version first, shared with the picker."""
     rows = {}
     for release in releases:
         tag = release["tag_name"]
-        if release["draft"] or not WT_TAG.fullmatch(tag):
+        if not WT_TAG.fullmatch(tag) or not is_published_stable(release):
             continue
-        preview = release["prerelease"] or NONSTABLE.search(release.get("name") or "")
-        rows[tag] = {"tag": tag, "channel": "prerelease" if preview else "stable",
+        rows[tag] = {"tag": tag, "channel": "stable",
                      "url": f"{RELEASES}/tag/{tag}", "published_at": release["published_at"],
                      "body": release.get("body")}
     # Match resolve_tag's tie-break: the explicit .0 sorts after a missing revision.
@@ -30,14 +29,14 @@ def release_catalog(releases):
 def resolved_range(start, end, releases):
     """Return canonical endpoints and the notes in (start, end] from one catalog."""
     rows = release_catalog(releases)
-    published = {row["tag"] for row in rows}
+    stable_tags = {row["tag"] for row in rows}
     # MAJOR.MINOR.0 can be a numeric lower bound rather than a published build.
     # Don't round it up to the first tag: FROM is excluded and we'd lose that release.
     if re.fullmatch(r"v?[0-9]+\.[0-9]+\.0", start):
         start = start if start.startswith("v") else "v" + start
     else:
-        start = resolve_tag(start, published)
-    end = resolve_tag(end, published)
+        start = resolve_tag(start, stable_tags)
+    end = resolve_tag(end, stable_tags)
     lower, upper = version_key(start), version_key(end)
     if lower >= upper:
         raise ValueError(f"FROM ({start}) must be an older version than TO ({end})")
@@ -60,7 +59,7 @@ def notes_between(start, end, releases):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--list", action="store_true", help="list tags, dates, channels and URLs instead of notes")
+    parser.add_argument("--list", action="store_true", help="list stable tags, dates, channels and URLs instead of notes")
     parser.add_argument("start", metavar="FROM", help="excluded tag, release series or MAJOR.MINOR.0 numeric floor")
     parser.add_argument("end", metavar="TO", help="inclusive tag or series (e.g. v1, 1.*, or 1.1.x)")
     args = parser.parse_args(argv)

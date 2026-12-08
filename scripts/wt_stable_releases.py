@@ -72,15 +72,18 @@ def resolve_tag(selector, tags):
             raise ValueError(f"expected a WT tag or MAJOR[.MINOR] with optional .* or .x, got {selector!r}")
         if tag in tags:
             return tag
-    raise ValueError(f"no matching published WT release for {selector!r}")
+    raise ValueError(f"no matching published stable WT release for {selector!r}")
+
+
+def is_published_stable(release):
+    return not (release["draft"] or release["prerelease"] or NONSTABLE.search(release.get("name") or ""))
 
 
 def stable_dates(releases):
     stable = {}
     for release in releases:
         tag = release["tag_name"]
-        if (release["draft"] or release["prerelease"] or not re.fullmatch(STABLE_TAG, tag)
-                or NONSTABLE.search(release.get("name") or "")):
+        if not re.fullmatch(STABLE_TAG, tag) or not is_published_stable(release):
             continue
         stable[tag] = release["published_at"][:10]
     return stable

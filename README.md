@@ -14,6 +14,12 @@ make test                      # settings, real PTY and workspace integration te
 
 The first build downloads the dependencies pinned in `Package.resolved`. The script prefers `/Applications/Xcode.app` over a globally selected beta; set `DEVELOPER_DIR` to override. Tested on Apple Silicon with Xcode 27.2 and macOS 27.2.1; deployment target macOS 14. The bundle is ad-hoc signed for local use, not notarized for distribution. You can move it to Applications. Use `CONFIGURATION=debug make app` for a faster development build.
 
+## Check for newer Windows Terminal releases
+
+From the repo root, run `make wt-stable-releases`, or invoke the repo skill as `$wt-stable-releases` in Codex or `/wt-stable-releases` in Claude Code. It reads the **Windows Terminal tag** in [Notices/Upstream.txt](Notices/Upstream.txt) and lists every strictly higher stable WT version, newest first, with publication dates and release links. Drafts, previews, and canary builds are excluded. It only reports; it never changes the reference version.
+
+The command needs Python 3 and internet access, not Xcode or a GitHub login. If GitHub rate-limits anonymous requests, retry later or supply `GH_TOKEN`.
+
 ## Using the app
 
 The **+** button opens the default profile; **⌄** chooses a profile. Each tab keeps its live sessions when you switch away. Split a pane to run another instance of its profile, drag the divider to resize, and click a pane to focus it. The accent outline identifies the active pane. The tab title follows the focused shell's OSC title. A successful shell exit closes just that pane; a failed process leaves its output and status visible. Closing a tab with its × ends all its panes.

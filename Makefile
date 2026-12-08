@@ -2,13 +2,17 @@
 ifneq ($(wildcard /Applications/Xcode.app/Contents/Developer),)
 export DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 endif
-.PHONY: app run test
+.PHONY: app run test wt-stable-releases
 app:
 	./scripts/build-app.sh
 run: app
 	open dist/TeBeCoTerm.app
 test:
+	python3 -B -m unittest discover -s scripts/tests
 	xcrun swift test --disable-automatic-resolution
+
+wt-stable-releases:
+	@python3 scripts/wt_stable_releases.py
 
 .PHONY: ci
 ci: test app

@@ -26,10 +26,11 @@ The command needs Python 3 and internet access, not Xcode or a GitHub login. If 
 
 | Repo skill | Example in Codex | What it does |
 | --- | --- | --- |
+| [create-issue](.agents/skills/create-issue/SKILL.md) | `$create-issue Clicking a tab’s × leaves it open` | Turns a report or feature request into one `now:` / `after:` issue, reusing an existing ticket when appropriate. Ask for a draft to preview without filing. |
 | [process-issues](.agents/skills/process-issues/SKILL.md) | `$process-issues 3` (omit the number to pick one) | Claims one issue across clones, works in an isolated worktree, tests it and hands off a linked PR. |
 | [analyze-issues](.agents/skills/analyze-issues/SKILL.md) | `$analyze-issues tab strip` | Reproduces symptoms on the default branch and files new issues or reopens verified regressions without duplicating tickets. |
 
-In Claude Code use `/process-issues` and `/analyze-issues`. For GitHub writes, agents need authenticated `gh` and Git push access to the same `origin`. The skills use short-lived Git refs under `agents/leases/` so two agents sharing an account cannot claim the same issue. Different issues and read-only analysis can run concurrently.
+In Claude Code use `/create-issue`, `/process-issues`, or `/analyze-issues`. For GitHub writes, agents need authenticated `gh` and Git push access to the same `origin`. The skills use short-lived Git refs under `agents/leases/` so two agents sharing an account cannot claim the same issue. Different issues and read-only analysis can run concurrently.
 
 ## Using the app
 

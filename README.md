@@ -76,7 +76,19 @@ See [Notices/Upstream.txt](Notices/Upstream.txt) for the exact reference commit 
 
 ## CI and releases
 
-Every pull request and push to `main` runs `make ci` on an arm64 macOS runner. It tests the pinned Swift dependencies, builds the release app, and verifies its signature, icon, schemes, and bundled notices. `macOS build and test` is the required check for merging. Dependabot checks Swift packages and GitHub Actions weekly; when updating SwiftTerm, also update its version, commit, and license in `Notices/` as applicable.
+PRs and pushes to `main` always report the required **macOS build and test** result, but most repository edits don't need a Mac. CI compares the whole PR against its merge base (or the before/after trees of a push) and runs the Python tooling tests on Linux. Then [the routing script](scripts/ci-scope.sh) selects:
+
+| Changed paths | Additional work |
+| --- | --- |
+| App sources/resources, Swift package or lockfile, bundle metadata, license/notices, Makefile, build/verification/packaging scripts, or the CI/release workflow itself | `make ci` on macOS: Swift tests, release build, bundle and signature verification |
+| Swift tests only (possibly alongside docs/tools) | Swift tests on macOS, no release bundle |
+| Skills, agent instructions, README or other repo tooling only | No macOS runner or app build |
+
+Mixed changes take the highest applicable level. Update the path list if the build gains an input outside those locations. A failed routing or tooling check blocks merging. Neither opening nor merging a PR publishes a release; publishing is a separate, explicit version-tag operation.
+
+Agents opt in to GitHub auto-merge **only for PRs they create**, following [AGENTS.md](AGENTS.md). This requires the repository's **Allow auto-merge** setting. It does not change the required checks or opt human PRs in automatically.
+
+Dependabot checks Swift packages and GitHub Actions weekly; when updating SwiftTerm, also update its version, commit, and license in `Notices/` as applicable.
 
 To publish a release:
 

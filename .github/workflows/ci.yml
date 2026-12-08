@@ -1,5 +1,6 @@
 name: CI
 
+# Don't use workflow-level paths-ignore: main requires a result even on docs PRs.
 on:
   pull_request:
   push:
@@ -13,18 +14,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  macos:
-    name: macOS build and test
-    runs-on: macos-26
-    timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+  changes:
+    name: Classify changes and test tooling
+    runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.diff.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Test, build, and verify the app bundle
+      - id: diff
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          xcodebuild -version
-          xcrun swift --version
-          make ci
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            scope=$(scripts/ci-scope.sh "$PR_BASE...$PR_HEAD")
+          elif [[ "$BEFORE" =~ ^0+$ ]]; then
+            scope=app # branch creation: no previous tree to compare
+          else
+            scope=$(scripts/ci-scope.sh "$BEFORE..$GITHUB_SHA")
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Selected CI scope: $scope" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test repository tools
+        run: python3 -B -m unittest discover -v -s scripts/tests
+
+  verify:
+    name: macOS build and test # existing required branch-protection check
+    needs: changes
+    if: ${{ always() }}
+    runs-on: ${{ needs.changes.result == 'success' && (needs.changes.outputs.scope == 'app' || needs.changes.outputs.scope == 'tests') && 'macos-26' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - name: Verify the routing and tooling checks passed
+        env:
+          RESULT: ${{ needs.changes.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
+        run: |
+          [[ "$RESULT" == success ]] || exit 1
+          case "$SCOPE" in
+            app|tests) ;;
+            tooling) echo 'No app inputs changed; no macOS build needed.' ;;
+            *) echo 'Unrecognized CI scope' >&2; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.scope != 'tooling'
+        with:
+          persist-credentials: false
+      - name: Validate the app
+        if: needs.changes.outputs.scope != 'tooling'
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+          SCOPE: ${{ needs.changes.outputs.scope }}
+        run: |
+          if [[ "$SCOPE" == app ]]; then
+            make ci
+          else
+            xcrun swift test --disable-automatic-resolution
+          fi

@@ -33,6 +33,12 @@ The command needs Python 3 and internet access, not Xcode or a GitHub login. If 
 
 In Claude Code use `/create-issue`, `/show-backlog`, `/process-issues`, or `/analyze-issues`. For GitHub writes, agents need authenticated `gh` and Git push access to the same `origin`. The skills use short-lived Git refs under `agents/leases/` so two agents sharing an account cannot claim the same issue. Different issues and read-only analysis can run concurrently.
 
+### GitHub status in FreeHand’s right pane
+
+In a trusted checkout, invoke [**`/github-status`**](.agents/skills/github-status/SKILL.md) while processing an issue, or give it a number, e.g. **`/github-status 3 --watch`**. Click **Open GitHub status** in the reply: FreeHand web/desktop opens the card beside the conversation. It follows the issue’s linked PR, shows each Actions job’s queue and build time, and reports the packaged version once GitHub publishes the release ZIP and checksum. If a package was tagged later, the card checks whether the latest published version contains the PR’s merge commit.
+
+The default is a snapshot; `--watch` refreshes about once a minute for up to 30 snapshots. Ask to stop the watch to freeze the card. Requires Python 3 and authenticated `gh` with read access; it never changes GitHub or starts a web server. The terminal-only FreeHand UI has no right pane. To generate the same HTML directly: `python3 scripts/github_status.py 3 --output /path/to/status.html`.
+
 ## Using the app
 
 The **+** button opens the default profile; **⌄** chooses a profile. Each tab keeps its live sessions when you switch away. Split a pane to run another instance of its profile, drag the divider to resize, and click a pane to focus it. The accent outline identifies the active pane. The tab title follows the focused shell's OSC title. A successful shell exit closes just that pane; a failed process leaves its output and status visible. Closing a tab with its × ends all its panes.

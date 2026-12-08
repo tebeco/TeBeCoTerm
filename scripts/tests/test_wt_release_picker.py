@@ -21,8 +21,9 @@ def screen(*keys):
 class PickerTests(unittest.TestCase):
     def setUp(self):
         self.releases = [release("v1.20.8.0"), release("v2.3.120.0"),
-                         release("v2.3.20", prerelease=True), release("v10.0.0.0"),
-                         release("v3.20.0.0", draft=True), release("v2.3.20", prerelease=True),
+                         release("v2.3.20"), release("v10.0.0.0"),
+                         release("v3.20.0.0", draft=True), release("v2.3.20"),
+                         release("v2.3.201", prerelease=True), release("v4.20.0.0", name="WT Preview"),
                          release("1904.29002", name="Color Tool")]
         self.rows = picker.release_catalog(self.releases)[::-1]
 
@@ -31,7 +32,7 @@ class PickerTests(unittest.TestCase):
              patch.object(picker.curses, "wrapper") as tui, redirect_stdout(io.StringIO()) as out:
             self.assertEqual(picker.main(["--list", ".20"]), 0)
         self.assertEqual([line.split()[:2] for line in out.getvalue().splitlines()],
-                         [["v2.3.20", "prerelease"], ["v1.20.8.0", "stable"]])
+                         [["v2.3.20", "stable"], ["v1.20.8.0", "stable"]])
         tui.assert_not_called()
 
     def test_series_filters_match_components_and_offer_the_newest_first(self):

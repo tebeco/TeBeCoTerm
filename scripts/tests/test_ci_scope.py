@@ -1,0 +1,75 @@
+"""Exercise the CI path filter against Git trees, not a mock list of filenames."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+SCOPE = Path(__file__).resolve().parents[1] / 'ci-scope.sh'
+
+
+class ScopeTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.git('init', '-b', 'main')
+        self.git('config', 'user.name', 'CI test')
+        self.git('config', 'user.email', 'ci@example.test')
+        self.git('config', 'commit.gpgsign', 'false')
+        self.start = self.commit('README.md', 'Sources/Terminal.swift')
+
+    def git(self, *args):
+        return subprocess.check_output(['git', *args], cwd=self.root, text=True).strip()
+
+    def commit(self, *names):
+        for name in names:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open('a') as f:
+                f.write(name + '\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'change')
+        return self.git('rev-parse', 'HEAD')
+
+    def scope(self, rev):
+        return subprocess.check_output([SCOPE, rev], cwd=self.root, text=True).strip()
+
+    def test_docs_skills_and_tooling_need_no_app(self):
+        self.commit('.agents/skills/process-issues/SKILL.md', '.claude/skills/process-issues',
+                    'README.md', 'AGENTS.md', 'scripts/issue-lease.sh', 'scripts/tests/test_lease.py')
+        self.assertEqual(self.scope('HEAD^...HEAD'), 'tooling')
+
+    def test_tests_only_and_mixed_changes(self):
+        self.commit('Tests/Example/test.swift', 'README.md')
+        self.assertEqual(self.scope('HEAD^...HEAD'), 'tests')
+        self.commit('Sources/TeBeCoTerm/Resources/schemes.json', '.agents/new-skill')
+        self.assertEqual(self.scope(self.start + '...HEAD'), 'app')
+
+    def test_packaging_and_build_inputs(self):
+        for path in ('Package.swift', 'Package.resolved', 'Makefile', 'App/Info.plist',
+                     'App/AppIcon.icns', 'LICENSE', 'Notices/MIT.txt', 'scripts/build-app.sh',
+                     'scripts/verify-app.sh', 'scripts/package-release.sh', '.github/workflows/ci.yml',
+                     '.github/workflows/release.yml'):
+            with self.subTest(path=path):
+                self.commit(path)
+                self.assertEqual(self.scope('HEAD^...HEAD'), 'app')
+
+    def test_moving_a_file_out_of_sources_counts_as_a_deletion(self):
+        self.git('mv', 'Sources/Terminal.swift', 'example.txt')
+        self.commit()
+        self.assertEqual(self.scope('HEAD^...HEAD'), 'app')
+
+    def test_pr_merge_base_and_full_push_range(self):
+        self.git('checkout', '-qb', 'skills')
+        self.commit('README.md')
+        self.git('checkout', '-q', 'main')
+        self.commit('App/Info.plist')
+        self.commit('README.md')
+        self.assertEqual(self.scope('main...skills'), 'tooling') # app change on base only
+        self.assertEqual(self.scope(self.start + '..main'), 'app') # not just the tip commit
+
+    def test_an_unavailable_base_is_an_error_not_an_exemption(self):
+        result = subprocess.run([SCOPE, 'missing...HEAD'], cwd=self.root, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b'')

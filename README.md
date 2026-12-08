@@ -24,7 +24,13 @@ The command needs Python 3 and internet access, not Xcode or a GitHub login. If 
 
 Run **`make wt-release-plan` in your terminal**. Pick **FROM** (excluded), then **TO** (included) from the published WT versions, newest first. Type to filter anywhere in the tag: `.20` matches both `v1.20.…` and `v2.3.20`. Use **↑/↓** to move, **Backspace** to edit, **Enter** to select, or **Esc** to cancel. The picker only prints a command to paste into Codex or Claude Code. For a searchable plain list without a TTY, run `python3 -B -m scripts.wt_release_picker --list '.20'`.
 
-You can still give the [planning skill](.agents/skills/wt-release-plan/SKILL.md) explicit tags: `$wt-release-plan v1.24.12741.0 v1.25.2733.0 --dry-run` (Claude Code: `/wt-release-plan …`). It reads all releases in the range, including previews. `--dry-run` drafts everything without GitHub writes; otherwise the range Meta indexes three separate outcomes:
+To list **every published build** from 1.0 through 1.25 (stable, servicing and preview), use `$wt-release-plan 1.0.0 1.25.x --list` or run:
+
+```sh
+python3 -B -m scripts.wt_release_notes --list 1.0.0 1.25.x
+```
+
+To plan the same range, use `$wt-release-plan 1.0.0 1.25.x --dry-run` (Claude Code: `/wt-release-plan …`). The [planning skill](.agents/skills/wt-release-plan/SKILL.md) excludes `FROM` and includes `TO`: `1.0.0` is a numeric lower bound, not a required published tag. `1.25.x`, `1.25` and `1.25.*` mean the highest published `1.25` build on either endpoint. A leading `v` is optional. Exact tags still work, e.g. `$wt-release-plan v1.24.12741.0 v1.25.2733.0 --dry-run`. `--dry-run` drafts everything without GitHub writes; otherwise the range Meta indexes three separate outcomes:
 
 | Release note | What goes into the backlog |
 | --- | --- |

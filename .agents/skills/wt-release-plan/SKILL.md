@@ -5,18 +5,31 @@ description: Select a Windows Terminal release range and plan additions, upstrea
 
 ### Select the range and read every release
 
-Use `wt-release-plan FROM TO` (add `--dry-run` for no GitHub writes). `FROM` is already accounted for; `TO` is inclusive. With no endpoints and a **human-operated terminal**, use `make wt-release-plan`: pick FROM, then a strictly newer TO. Type to filter anywhere in the tag (`.20` matches `v1.20.x` and `v2.3.20`), move with ↑/↓, Enter accepts, Backspace edits, Esc cancels. Use the printed pair for the analysis; the picker itself never publishes. In **chat/automation without user keyboard access**, don't launch a blocking TUI: offer the terminal command or use `python3 -B -m scripts.wt_release_picker --list '.20'` (omit the filter to list all), show matching tags and ask for the missing choice(s). Don't guess or continue after cancellation. For “our baseline” use the WT tag in `Notices/Upstream.txt`, not the app or SwiftTerm version.
+Use `wt-release-plan FROM TO` (add `--dry-run` for drafts without GitHub writes, or `--list` for the inventory only). Select published releases in numeric **`(FROM, TO]`** order:
 
-From the repo root, collect the notes **before** drafting issues:
+- An exact published `FROM` is already accounted for. A `MAJOR.MINOR.0` lower bound such as `v1.0.0` need **not** be published: start with the first build strictly above it. Don't ask for a replacement tag or round it up to the first real build, which would skip that release.
+- `TO` is inclusive. `1.25.x`, `1.25` and `1.25.*` resolve to the highest published `1.25` version (including previews, excluding drafts), **not** the only version to list. These series selectors also work as `FROM` when the entire series is already accounted for. A leading `v` is optional; quote `*` in the shell. Other three- and four-component selectors must match exact published tags.
+
+For **“list versions from … through …”** or `--list`, run the read-only inventory command from the repo root, for example:
+
+```bash
+python3 -B -m scripts.wt_release_notes --list 1.0.0 1.25.x
+```
+
+Show **every** returned tag (with date, channel and upstream URL), oldest version first, and stop. Don't substitute a few choices, one tag per minor, or just a count. No TUI, note classification, issues or leases are needed for a list.
+
+With no endpoints and a **human-operated terminal**, use `make wt-release-plan`: pick FROM, then a strictly newer TO. Type to filter anywhere in the tag (`.20` matches `v1.20.x` and `v2.3.20`), move with ↑/↓, Enter accepts, Backspace edits, Esc cancels. Use the printed pair for the analysis; the picker itself never publishes. In **chat/automation without user keyboard access**, don't launch a blocking TUI: offer the terminal command or use `python3 -B -m scripts.wt_release_picker --list '.20'` (omit the filter to list all), show matching tags and ask for the missing choice(s). Don't guess or continue after cancellation. For “our baseline” use the WT tag in `Notices/Upstream.txt`, not the app or SwiftTerm version.
+
+For a plan (including `--dry-run`), collect the notes from the repo root and show the **full version inventory** before drafting issues:
 
 ```bash
 notes=$(mktemp)
 python3 -B -m scripts.wt_release_notes "$FROM" "$TO" > "$notes" || exit $?
 printf 'Notes file: %s\n' "$notes"
-jq -r '.[] | [.tag, .channel, .url] | @tsv' "$notes"
+jq -r '.[] | [.tag, .published_at[:10], .channel, .url] | @tsv' "$notes"
 ```
 
-The helper validates both tags and reads every page of `microsoft/terminal` releases in `(FROM, TO]` in numeric order, including servicing releases and published previews, never drafts. Read **each full `body`** (`jq -r --arg tag "$tag" '.[] | select(.tag == $tag) | .body' "$notes"`). Follow delegated release notes as supporting sources; don't re-import changes already in FROM. Use full upstream URLs so a WT `#123` does not point to a local ticket. Remove the temporary notes file when finished. Report missing notes or fetch failures, not an empty or complete plan.
+The helper resolves both selectors from the same paginated `microsoft/terminal` catalog and prints the resolved `(FROM, TO]` bounds to stderr. Use **those bounds** for the plan, issue searches and titles, not `1.25.x`. Identify an unpublished `FROM` as a numeric boundary, not a release; never invent release notes or a URL for it. A missing match or non-increasing resolved range is an error; stop rather than guessing another build. The JSON contains every release in that interval in numeric order, including servicing releases and published previews, never drafts. Read **each full `body`** (`jq -r --arg tag "$tag" '.[] | select(.tag == $tag) | .body' "$notes"`). Follow delegated release notes as supporting sources; don't re-import changes already in FROM. Use full upstream URLs so a WT `#123` does not point to a local ticket. Remove the temporary notes file when finished. Report missing notes or fetch failures, not an empty or complete plan.
 
 ### Classify before creating tickets
 
@@ -30,7 +43,7 @@ Confirm `git remote get-url origin` and `gh repo view --json nameWithOwner,defau
 
 Search **open and closed** issues and related PRs by behavior, component, upstream link and version. Follow duplicates to the canonical issue. Don't duplicate in-flight work, override declined decisions, or reopen a completed issue without a verified regression (use `analyze-issues`).
 
-Draft **one** `Meta: WT release plan FROM → TO` (canonical `v` tags; reuse the earlier `Meta: WT release features FROM → TO` if present). State the range rule and local SHA. List each release, date, channel and upstream URL, including maintenance-only releases. Use separate **Additions / Upstream fix checks / Breaking changes by version** sections: for each item give its sources, disposition/evidence and issue or version-Meta link. Keep informational rows even with no children. Metas are indexes, not jobs.
+Draft **one** `Meta: WT release plan FROM → TO` (resolved `v` bounds; reuse the earlier `Meta: WT release features FROM → TO` if present). State the range rule and local SHA. List each release, date, channel and upstream URL, including maintenance-only releases. Use separate **Additions / Upstream fix checks / Breaking changes by version** sections: for each item give its sources, disposition/evidence and issue or version-Meta link. Keep informational rows even with no children. Metas are indexes, not jobs.
 
 For an addition or confirmed bug, write `now:` (local behavior/evidence at SHA and upstream source) and `after:` (specific user action and observable acceptance check). For a maybe-bug, `now:` is explicitly a hypothesis, with the WT fix link and local path; `after:` is an evidence-backed verdict, **not** a promised code change. Keep one independent outcome per leaf. Never label the Meta as `bug`, `wt-maybe-bug` or `wt-release-feature`.
 

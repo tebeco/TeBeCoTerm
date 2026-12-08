@@ -13,6 +13,8 @@ NOTICES = Path(__file__).resolve().parents[1] / "Notices" / "Upstream.txt"
 RELEASES = "https://github.com/microsoft/terminal/releases"
 API = "https://api.github.com/repos/microsoft/terminal/releases"
 TAG = r"v[0-9]+(?:\.[0-9]+){3}"
+# Some historical WT releases (notably previews) omit the fourth component.
+WT_TAG = re.compile(r"v[0-9]+(?:\.[0-9]+){2,3}")
 NONSTABLE = re.compile(r"\b(pre[- ]?release|preview|canary|alpha|beta|release candidate|rc\d*)\b", re.I)
 
 
@@ -43,6 +45,28 @@ def fetch_releases():
 
 def version(tag):
     return tuple(map(int, tag[1:].split(".")))
+
+
+def series_key(selector):
+    match = re.fullmatch(r"v?([0-9]+)\.([0-9]+)(?:\.[*xX])?", selector)
+    return tuple(map(int, match.groups())) if match else None
+
+
+def resolve_tag(selector, tags):
+    """Resolve an exact tag or a major.minor series (optionally ending in .* or .x) within the caller's eligible tags."""
+    series = series_key(selector)
+    if series is not None:
+        matches = (tag for tag in tags if version(tag)[:2] == series)
+        latest = max(matches, key=version, default=None)
+        if latest is not None:
+            return latest
+    else:
+        tag = selector if selector.startswith("v") else "v" + selector
+        if not WT_TAG.fullmatch(tag):
+            raise ValueError(f"expected an exact WT tag, MAJOR.MINOR, MAJOR.MINOR.x or MAJOR.MINOR.*, got {selector!r}")
+        if tag in tags:
+            return tag
+    raise ValueError(f"no matching published WT release for {selector!r}")
 
 
 def report(pin, releases):

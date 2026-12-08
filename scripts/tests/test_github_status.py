@@ -90,8 +90,8 @@ class GitHubStatusTests(unittest.TestCase):
         runs = [run(id=78, pull_requests=[{"number": 14}]), run(id=79, head_repository={"full_name": "fork/repo"}),
                 run()]
         with patch.object(widget, "actions", side_effect=[{"workflow_runs": runs}, {"jobs": [job()]}]) as api:
-            rows = widget.ci_rows(pr(), NOW)
-        self.assertEqual(api.call_args_list, [call("workflows/ci.yml/runs", event="pull_request", head_sha=HEAD,
+            rows = widget.pr_action_rows(pr(), NOW, [])
+        self.assertEqual(api.call_args_list, [call("runs", head_sha=HEAD,
                                                    branch="fix/issue-3-receipt", per_page=100),
                                               call("runs/50/attempts/2/jobs", per_page=100)])
         self.assertIn("attempt 2", rows[0].label)
@@ -140,7 +140,7 @@ class GitHubStatusTests(unittest.TestCase):
              patch.object(widget, "actions", side_effect=[widget.ReadError("rate limited"), {"workflow_runs": []}]):
             sections, errors = widget.snapshot(13, NOW)
         self.assertEqual(errors, ["rate limited"])
-        self.assertEqual(dict(sections)["CI"], [widget.Row("Unavailable", "rate limited")])
+        self.assertEqual(dict(sections)["GitHub Actions"], [widget.Row("Unavailable", "rate limited")])
         self.assertIn("PR #13", str(dict(sections)["Work"]))
         self.assertIn("v1.2.3", str(dict(sections)["Repository"]))
 
@@ -176,3 +176,68 @@ class GitHubStatusTests(unittest.TestCase):
                 self.assertEqual(widget.main(["3", "--watch", "--output", str(path)]), 0)
                 self.assertEqual(fetch.call_count, 1)
             self.assertNotIn('http-equiv="refresh"', path.read_text())
+
+
+class IssueBoardTests(unittest.TestCase):
+    def page(self, opened=(), closed=(), *, after=None):
+        return {"open": {"nodes": list(opened), "pageInfo": {"hasNextPage": bool(after), "endCursor": after}},
+                "recent": refs(*closed), "latestRelease": None}
+
+    def test_default_board_pages_open_issues_and_expands_every_linked_pr(self):
+        other = pr(number=14, url=URL + "/pull/14", title="Second PR", state="MERGED")
+        foreign = pr(number=13, url="https://github.com/other/repo/pull/13", repository={"nameWithOwner": "other/repo"})
+        unlinked = dict(issue(), number=5, title="<unfinished>")
+        shared = dict(issue(pr(), foreign), number=2)
+        first = self.page([unlinked], [shared], after="next")
+        second = self.page([issue(pr(), other)])
+        with TemporaryDirectory() as session, patch.dict("os.environ", FREEHAND_SESSION=session), \
+             patch.object(widget, "graphql", side_effect=[first, second]) as query, \
+             patch.object(widget, "pr_action_rows", side_effect=lambda p, n, e: [widget.Row(
+                 "Actions", f"result for PR {p['number']}")]) as runs, redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(widget.main([]), 0)
+            path = Path(out.getvalue().strip())
+            self.assertEqual(path, Path(session) / "github-status" / "board.html")
+            html = path.read_text()
+        self.assertEqual(query.call_args_list, [call(widget.BOARD_PAGE, "-F", "first=true"),
+                                               call(widget.BOARD_PAGE, "-F", "first=false", "-f", "after=next")])
+        self.assertEqual([c.args[0]["url"] for c in runs.call_args_list], [URL + "/pull/13", URL + "/pull/14"])
+        self.assertIn("Open issues (2)", html)
+        self.assertIn("Recently closed (1 of 1)", html)
+        active, unlinked = html.split('<details class="issue" id="issue-3">')[1].split('id="issue-5"')
+        self.assertIn('PR #13 · draft', active.split('</summary>')[0])
+        self.assertIn('PR #14 · merged', active.split('</summary>')[0])
+        self.assertIn('result for PR 13', active)
+        self.assertIn('result for PR 14', active)
+        self.assertIn('No linked PR', unlinked.split('</summary>')[0])
+        self.assertIn('&lt;unfinished&gt;', unlinked)
+        self.assertIn('another repository', html)
+
+    def test_multiple_workflows_keep_run_and_job_states_separate_on_partial_failure(self):
+        runs = [run(name="Lint", id=100), run(name="Build", id=101, status="in_progress", conclusion=None),
+                run(name="Checks", id=102, status="queued", conclusion=None)]
+        with patch.object(widget, "actions", side_effect=[{"workflow_runs": runs}, widget.ReadError("forbidden"),
+                                                          {"jobs": [job(status="in_progress", conclusion=None)]},
+                                                          {"jobs": []}]):
+            errors = []
+            rows = widget.pr_action_rows(pr(), NOW, errors)
+        self.assertEqual(errors, ["Lint #4: forbidden"])
+        self.assertEqual([row.value for row in rows], ["success", "forbidden", "in progress",
+                                                       "in progress · Queue 10s · Build 1m 15s",
+                                                       "queued", "Not reported yet"])
+
+    def test_no_runs_unavailable_and_empty_board_are_distinct(self):
+        with patch.object(widget, "actions", return_value={"workflow_runs": []}):
+            self.assertIn("No matching runs", widget.pr_action_rows(pr(), NOW, [])[0].value)
+        with patch.object(widget, "graphql", return_value=self.page([issue(pr())])), \
+             patch.object(widget, "actions", side_effect=widget.ReadError("rate limit")):
+            board, errors = widget.snapshot(None, NOW)
+        self.assertEqual(errors, ["PR #13: rate limit"])
+        html = widget.render(None, NOW, board)
+        self.assertIn("Actions unavailable", html)
+        self.assertNotIn("No matching runs", html)
+        with patch.object(widget, "graphql", return_value=self.page()), patch.object(widget, "actions") as reads:
+            board, errors = widget.snapshot(None, NOW)
+            self.assertEqual(errors, [])
+            reads.assert_not_called()
+        self.assertIn("No open issues.", widget.render(None, NOW, board))
+        self.assertIn("No closed issues.", widget.render(None, NOW, board))

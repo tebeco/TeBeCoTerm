@@ -26,6 +26,7 @@ gh api --paginate "repos/$repo/issues?state=all&per_page=100" \
   --jq '.[] | select(.pull_request == null) | [.number,.state,.title] | @tsv'
 ```
 
+- **Upstream fix / `wt-maybe-bug`:** an upstream release note is a lead, not a local defect. Reuse an existing verification leaf; only replace `wt-maybe-bug` with `bug` after evidence of the failure on the current default branch. Record verified working or out-of-scope behavior without filing a bug; leave an inconclusive candidate neutral. See `process-issues` for the verification handoff.
 - **Same open issue:** reuse its URL; comment only with genuinely new evidence. If a PR is in flight, link the evidence there or on its issue instead of filing a duplicate.
 - **Same closed issue:** if its `after:` now fails on the latest default branch, `gh issue reopen N -R "$repo" --comment 'Regression at <SHA>: <repro and result>'`. If still fixed, leave it closed. Follow a duplicate to the canonical issue; do not undo a maintainer's `not planned`/`wontfix` decision without agreement.
 - **New issue:** one narrow title, one verifiable outcome, no dependency on an umbrella refactor. Choose an existing label (`bug` for a defect, `enhancement` for a feature request). Save just the two fields below in a temporary body file, then run `gh issue create -R "$repo" --title "$title" --label "$label" --body-file "$body_file"`. Track distinct goals separately; an optional **Tracking:** index can link children, never block them.

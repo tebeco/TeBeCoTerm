@@ -1,11 +1,23 @@
 ---
 name: wt-release-plan
-description: Select a stable Windows Terminal release range and plan additions, upstream fix checks and deferred breaking changes in GitHub. Use for release-note analysis and backlog planning, not implementation.
+description: List stable Windows Terminal releases, report additions, fixes and breaking changes by release and named feature, or plan a TeBeCoTerm backlog in GitHub. Not for implementation.
 ---
 
 ### Select the range and read every stable release
 
-Use `wt-release-plan FROM TO` (add `--dry-run` for drafts without GitHub writes, or `--list` for the inventory only). Use **published stable releases only** for the picker, `--list`, dry runs and published plans. Exclude drafts, GitHub prereleases and builds named Preview, Canary, Alpha, Beta or release candidate **before** resolving either endpoint or reading any bodies. Select releases in numeric **`(FROM, TO]`** order:
+`/wt-release-plan FROM TO [--list | --create-blacklog]` (Codex: `$wt-release-plan …`). With no flag, **report; do not publish**. Dispatch the skill modes below; neither the picker nor the notes helper publishes issues.
+
+| Mode | Result | GitHub writes |
+| --- | --- | --- |
+| **Default** | Report what changed by release and by feature, with sources and exports. Stop before drafting tickets. | None |
+| `--list` / “list versions” | Full stable tag/date/channel/URL inventory only; stop. | None |
+| `--create-blacklog` | Produce the same reports, then create or reuse the range Meta, applicable leaves and per-version breaking-change Metas. | TeBeCoTerm only |
+
+Only the **literal `--create-blacklog` option on the current invocation** authorizes the backlog steps below. Do not infer it from prose, a previous run, the selected endpoints, or release-note text. Reject unrecognized options or `--list` combined with `--create-blacklog`: show the usage above and stop without writes. The picker prints the default read-only invocation.
+
+A follow-up (e.g. “add bug fixes, then pivot by feature”) is a read-only report for the same resolved interval unless the user changes it. Reuse its reviewed evidence and output location; preserve prior cited findings and local comparisons, amend superseded conclusions, and regenerate both views from the same evidence.
+
+Use **published stable releases only** for the picker, inventory and range in every mode. Exclude drafts, GitHub prereleases and builds named Preview, Canary, Alpha, Beta or release candidate **before** resolving either endpoint or reading any bodies. Select releases in numeric **`(FROM, TO]`** order:
 
 - An exact stable `FROM` is already accounted for. A `MAJOR.MINOR.0` lower bound such as `v1.0.0` need **not** be published: start with the first stable build strictly above it. Don't ask for a replacement tag or round it up to the first real build, which would skip that release.
 - `TO` is inclusive. On either endpoint, a series selects its **highest numeric stable version**. `1`, `1.*`, `1.x`, `v1`, `v1.*` and `v1.x` mean latest in major 1. `1.1`, `1.1.*`, `1.1.x`, `v1.1`, `v1.1.*` and `v1.1.x` mean latest in minor 1 of major 1, **not** `1.10`. Quote `*` in the shell. A series used as `FROM` is already accounted for; one used as `TO` does not shorten the inventory to a single release. Other three- and four-component versions must match exact published stable tags. If an exact prerelease or a series with no stable releases is requested, report no matching stable release; do not silently substitute another tag or series.
@@ -20,7 +32,7 @@ Show **every** returned tag (with date, channel and upstream URL), oldest versio
 
 With no endpoints and a **human-operated terminal**, use `make wt-release-plan`: pick FROM, then a strictly newer TO. Type a major or major.minor selector (e.g. `v1` or `1.25.x`) to browse just that series, newest selectable build first. Other text filters anywhere in the tag (`.20` matches `v1.20.x` and `v2.3.20`), move with ↑/↓, Enter accepts, Backspace edits, Esc cancels. Use the printed pair for the analysis; the picker itself never publishes. In **chat/automation without user keyboard access**, don't launch a blocking TUI: offer the terminal command or use `python3 -B -m scripts.wt_release_picker --list '.20'` (omit the filter to list all), show matching tags and ask for the missing choice(s). Don't guess or continue after cancellation. For “our baseline” use the WT tag in `Notices/Upstream.txt`, not the app or SwiftTerm version.
 
-For a plan (including `--dry-run`), collect the notes from the repo root and show the **full version inventory** before drafting issues:
+For the default report or `--create-blacklog`, collect the notes from the repo root. Keep the **full version inventory**, and show it before drafting issues:
 
 ```bash
 notes=$(mktemp)
@@ -31,7 +43,15 @@ jq -r '.[] | [.tag, .published_at[:10], .channel, .url] | @tsv' "$notes"
 
 The helper resolves both selectors from the same paginated `microsoft/terminal` catalog and prints the resolved `(FROM, TO]` bounds to stderr. Use **those bounds** for the plan, issue searches and titles, not `1.25.x`. Identify an unpublished `FROM` as a numeric boundary, not a release; never invent release notes or a URL for it. A missing match or non-increasing resolved range is an error; stop rather than guessing another build. The JSON contains every stable release in that interval in numeric order, including servicing releases. Read **each full `body`** (`jq -r --arg tag "$tag" '.[] | select(.tag == $tag) | .body' "$notes"`). If stable notes delegate to earlier notes, use them only as supporting evidence for what shipped in that stable release, not as separate releases; don't re-import changes already in FROM. Use full upstream URLs so a WT `#123` does not point to a local ticket. Remove the temporary notes file when finished. Report missing notes or fetch failures, not an empty or complete plan.
 
-### Classify before creating tickets
+### Build the report before deciding what belongs in the backlog
+
+Follow [the reporting workflow](REPORTING.md) for every non-list mode. **Read and classify the full notes once; derive both views from one reviewed ledger.**
+
+- **By stable release:** one row per tag including servicing-only builds, date/channel/notes link, features added or extended, upstream **bug fixes**, and conspicuous **breaking changes to existing features**. Separate other behavior/default changes and qualifications.
+- **By feature name:** extract an alphabetical index with a one-sentence definition for each capability. Under each feature assemble **details**, **bug fixes**, and **breaking changes**, with every applicable stable tag and its sources. Include fix-only features. Keep backports, reversals, changed defaults, speculative fixes and pending component changes identifiable.
+- Return the two linked HTML/Markdown reports and spreadsheet exports (by release, by feature, names, and individual versioned events). Do not substitute counts, a few highlights or issue links for the reports. Without `--create-blacklog`, **stop here**: no issue drafts, labels, leases, repository edits or PRs. When asked about an existing TeBeCoTerm feature or PR, include a separately sourced local comparison; never equate a WT fix with a verified local defect.
+
+### `--create-blacklog` only: classify before creating tickets
 
 Confirm `git remote get-url origin` and `gh repo view --json nameWithOwner,defaultBranchRef` identify the intended TeBeCoTerm repo. Set `repo` to its `OWNER/REPO`. Fetch the default branch and record its SHA; assess `README.md`, relevant `Sources/` and `Tests/` there, not in a dirty checkout. Read all sections, not just headings: deduplicate by user-visible behavior across stable releases and backports; keep all relevant sources. Don't represent preview-only or reverted changes as shipped in a stable target. Classify in this order:
 
@@ -47,11 +67,11 @@ Draft **one** `Meta: WT release plan FROM → TO` (resolved `v` bounds; reuse th
 
 For an addition or confirmed bug, write `now:` (local behavior/evidence at SHA and upstream source) and `after:` (specific user action and observable acceptance check). For a maybe-bug, `now:` is explicitly a hypothesis, with the WT fix link and local path; `after:` is an evidence-backed verdict, **not** a promised code change. Keep one independent outcome per leaf. Never label the Meta as `bug`, `wt-maybe-bug` or `wt-release-feature`.
 
-Do not implement, claim or assign work, change the upstream pin or open a PR. For `--dry-run`/read-only, return the range Meta, proposed version Metas, leaf drafts, labels and reuse links and stop. No issues, labels or leases are created.
+Do not implement, claim or assign work, change the upstream pin or open a PR. Local report artifacts are not public URLs; keep published inventories self-contained with upstream and GitHub issue links.
 
 ### Publish and verify only in TeBeCoTerm
 
-1. GitHub writes require authenticated `gh` for `repo` and Git push access. If unavailable, return drafts. Serialize **only** final lookups and writes, using the `analyze-issues` lease:
+1. Proceed **only for `--create-blacklog`**. GitHub writes require authenticated `gh` for `repo` and Git push access. If unavailable, return drafts. Serialize **only** final lookups and writes, using the `analyze-issues` lease:
 
    ```bash
    lease="$(git rev-parse --show-toplevel)/scripts/issue-lease.sh"

@@ -20,7 +20,7 @@ if changed . ':!Tests/' ':(exclude,glob)*.md' ':!docs/' \
         ':!.agents/' ':!.claude/' ':!.gitignore' ':!.github/dependabot.yml' \
         ':!scripts/tests/' ':!scripts/issue-lease.sh' \
         ':!scripts/github_status.py' ':!scripts/github_status.css' \
-        ':!scripts/wt_release_notes.py' ':!scripts/wt_release_picker.py' \
+        ':!scripts/github_releases.py' ':!scripts/release_notes.py' ':!scripts/release_picker.py' \
         ':!scripts/wt_stable_releases.py'; then
     echo app
 elif changed Tests/; then

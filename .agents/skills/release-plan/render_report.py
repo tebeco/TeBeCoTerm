@@ -1,4 +1,4 @@
-"""Render both WT report views from a reviewed ledger. Offline; never files issues."""
+"""Render both release report views from a reviewed ledger. Offline; never files issues."""
 
 import argparse
 import csv
@@ -15,7 +15,7 @@ KINDS = {'detail': 'Feature details', 'fix': 'Upstream bug fixes', 'breaking': '
          'behavior': 'Other behavior and defaults', 'qualification': 'Known issues and qualifications'}
 NONE = 'None reported in these notes.'
 CAVEAT = ('FROM is excluded and can be an unpublished numeric boundary. Fixes are upstream reports, '
-          'not confirmed TeBeCoTerm defects. An empty category means '
+          'not confirmed downstream defects. An empty category means '
           'none reported in these notes. Backports count once per outcome in the feature view.')
 
 
@@ -40,7 +40,7 @@ def source_list(entry, key):
 
 
 def build_views(notes, ledger):
-    # The notes helper owns stable filtering and numeric ordering. Require explicit review
+    # The notes helper owns stable filtering and catalog ordering. Require explicit review
     # of each of its rows: an omitted release must never turn into a reassuring empty row.
     tags = [r['tag'] for r in notes]
     reviewed = ledger['releases']
@@ -50,7 +50,7 @@ def build_views(notes, ledger):
     if not tags or len(expected) != len(tags) or expected != actual:
         raise ValueError(f'review must match the full stable inventory; missing={sorted(expected - actual)}, '
                          f'extra={sorted(actual - expected)}')
-    if not re.fullmatch(r'v[0-9]+(?:\.[0-9]+){2,3}', text(ledger['from'])):
+    if re.fullmatch(r'v?[0-9]+(?:\.[0-9]+)?\.[xX*]', text(ledger['from'])):
         raise ValueError('review.from must be a resolved tag or numeric boundary, not a series')
     if tags[-1] != ledger['to']:
         raise ValueError('review.to must be the resolved final tag of the notes inventory')
@@ -63,6 +63,8 @@ def build_views(notes, ledger):
     releases, events = {}, []
     for r in notes:
         tag, date, stable_url = r['tag'], r['published_at'][:10], url(r['url'])
+        if not stable_url.startswith(f"https://github.com/{ledger['repository']}/releases/tag/"):
+            raise ValueError('release notes must come from the reviewed repository')
         if r['channel'] != 'stable' or not (r.get('body') or '').strip():
             raise ValueError(f'{tag}: expected full published stable notes')
         cells = defaultdict(dict)
@@ -109,9 +111,9 @@ def content(outcome, refs, quote, link):
     return body + ' — ' + ' · '.join(link(label, u) for label, u in refs)
 
 
-def write_view(out, view, rows, caption, has_local):
+def write_view(out, view, rows, caption, has_local, repo):
     by_tag = view == 'releases'
-    title = 'Windows Terminal by stable release' if by_tag else 'Windows Terminal by feature'
+    title = f"{repo} by {'stable release' if by_tag else 'feature'}"
     other = 'features' if by_tag else 'releases'
     headers = ['tag', 'published', 'channel', 'stable_release_notes'] if by_tag else ['feature_name', 'what_it_does']
 
@@ -143,10 +145,10 @@ def write_view(out, view, rows, caption, has_local):
         index = ' · '.join(link(name, f'#entry-{i}') for i, name in enumerate(rows, 1))
         if html:
             parts = ['<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
-                     f'<title>{title}</title><style>body{{font:1rem/1.5 system-ui;max-width:76rem;margin:auto;padding:1rem}} h2{{border-top:1px solid;padding-top:1rem}}</style>',
-                     f'<h1>{title}</h1>', f'<p>{quote(caption)}</p><p>{CAVEAT}</p><nav>{nav}</nav><p>{index}</p>']
+                     f'<title>{quote(title)}</title><style>body{{font:1rem/1.5 system-ui;max-width:76rem;margin:auto;padding:1rem}} h2{{border-top:1px solid;padding-top:1rem}}</style>',
+                     f'<h1>{quote(title)}</h1>', f'<p>{quote(caption)}</p><p>{CAVEAT}</p><nav>{nav}</nav><p>{index}</p>']
         else:
-            parts = [f'# {title}', quote(caption), CAVEAT, nav, index]
+            parts = [f'# {quote(title)}', quote(caption), CAVEAT, nav, index]
         for i, (name, (meta, cells)) in enumerate(rows.items(), 1):
             heading = link(name, meta[3]) if by_tag else quote(name)
             sub = f'{meta[1]} · {meta[2]}' if by_tag else meta[1]
@@ -169,7 +171,7 @@ def render(notes, review, out):
     caption = f"{len(releases)} stable releases in ({text(review['from'])}, {review['to']}]; {len(pivot)} named features."
     out.mkdir(parents=True, exist_ok=True)
     for view, rows in [('releases', releases), ('features', pivot)]:
-        write_view(out, view, rows, caption, (out / 'local-comparison.md').is_file())
+        write_view(out, view, rows, caption, (out / 'local-comparison.md').is_file(), review['repository'])
     tsv(out / 'feature-names.tsv', ['feature_name', 'what_it_does', *KINDS.values()],
         ([*meta, *(len(cells.get(kind, {})) for kind in KINDS)] for meta, cells in pivot.values()))
     tsv(out / 'events.tsv', ['feature_name', 'category', 'description', 'stable_tag', 'published', 'channel',
@@ -185,7 +187,7 @@ def main():
     try:
         render(json.loads(args.notes.read_text(encoding='utf-8')), json.loads(args.review.read_text(encoding='utf-8')), args.out)
     except (OSError, ValueError, KeyError, TypeError) as error:
-        parser.exit(1, f'Cannot render WT report: {error}\n')
+        parser.exit(1, f'Cannot render release report: {error}\n')
 
 
 if __name__ == '__main__':

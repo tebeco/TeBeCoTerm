@@ -2,7 +2,7 @@
 ifneq ($(wildcard /Applications/Xcode.app/Contents/Developer),)
 export DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 endif
-.PHONY: app run test test-tools test-swift wt-stable-releases wt-release-plan
+.PHONY: app run test test-tools test-swift wt-stable-releases release-plan
 app:
 	./scripts/build-app.sh
 run: app
@@ -14,10 +14,10 @@ test-swift:
 	xcrun swift test --disable-automatic-resolution
 
 wt-stable-releases:
-	@python3 scripts/wt_stable_releases.py
+	@python3 -B -m scripts.wt_stable_releases
 
-wt-release-plan:
-	@python3 -B -m scripts.wt_release_picker
+release-plan:
+	@python3 -B -m scripts.release_picker "$${REPO:?use make release-plan REPO=ORG/NAME}"
 
 .PHONY: ci ci-app
 ci: test-tools ci-app

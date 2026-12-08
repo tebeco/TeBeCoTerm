@@ -29,21 +29,23 @@ To look up a single stable release, use `$wt-stable-releases v1` or `python3 -B 
 
 The command needs Python 3 and internet access, not Xcode or a GitHub login. If GitHub rate-limits anonymous requests, retry later or supply `GH_TOKEN`.
 
-### Plan a Windows Terminal release range
+### Extract changelogs from a GitHub repository
 
-Run **`make wt-release-plan` in your terminal**. Pick **FROM** (excluded), then **TO** (included) from the published stable WT versions, newest first. Type a series selector (e.g. `v1` or `1.25.x`) to browse its builds, newest first; other text matches anywhere in the tag: `.20` matches both `v1.20.…` and `v2.3.20`. Use **↑/↓** to move, **Backspace** to edit, **Enter** to select, or **Esc** to cancel. The picker only prints a command to paste into Codex or Claude Code. For a searchable plain list without a TTY, run `python3 -B -m scripts.wt_release_picker --list '.20'`.
+Start with **`/release plan microsoft/terminal`** to select a range from [Windows Terminal releases](https://github.com/microsoft/terminal/releases). The canonical skill is [`release-plan`](.agents/skills/release-plan/SKILL.md): `/release-plan` in Claude Code or `$release-plan` in Codex. Its first argument is the **source repository** (`ORG/NAME`). Replace `microsoft/terminal` to read another repository's releases.
 
-To list **every stable release** from 1.0 through 1.25, including servicing releases, use `$wt-release-plan 1.0.0 1.25.x --list` or run:
+| Command | Result |
+| --- | --- |
+| `/release plan microsoft/terminal --list` | List every published stable tag, date, channel and release link. |
+| `/release plan microsoft/terminal 1.0.0 1.25.x --list` | List every stable build strictly above `1.0.0` through the highest stable `1.25` build. |
+| `/release plan microsoft/terminal v1.24.12741.0 v1.25.2733.0` | Extract changelogs for that `(FROM, TO]` interval. No GitHub writes. |
 
-```sh
-python3 -B -m scripts.wt_release_notes --list 1.0.0 1.25.x
-```
+The default [report](.agents/skills/release-plan/REPORTING.md) covers every selected stable build and indexes the same findings by feature, with **details, upstream bug fixes and breaking changes** linked to their sources. HTML, Markdown and spreadsheet-friendly TSV exports keep defaults, known issues and unconfirmed fixes separate. Follow-ups reuse the same repository and range.
 
-To see **what changed**, run `/wt-release-plan 1.0.0 1.25.x` (Codex: `$wt-release-plan 1.0.0 1.25.x`). The default is **read-only**: it reports every stable build, then pivots the same findings into an alphabetical feature index. Each feature has **details, upstream bug fixes and breaking changes** with versioned sources. Defaults, known issues and unconfirmed fixes stay separate. The [reporting workflow](.agents/skills/wt-release-plan/REPORTING.md) produces linked HTML, Markdown and spreadsheet-friendly TSV files. A follow-up such as “add fixes and pivot by feature” uses the same range.
+With no range, choose **FROM** (excluded), then **TO** (included). For the interactive picker run `make release-plan REPO=microsoft/terminal` in your terminal. Type to filter, **↑/↓** to move, **Enter** to select, or **Esc** to cancel. Without a TTY, browse matching tags with `python3 -B -m scripts.release_picker microsoft/terminal --list '.20'`, or print a complete inventory with `python3 -B -m scripts.release_notes microsoft/terminal --list`.
 
-The [planning skill](.agents/skills/wt-release-plan/SKILL.md) excludes `FROM` and includes `TO`: `1.0.0` is a numeric lower bound, not a required published tag. A series on either endpoint means the highest stable build in that series. A preview-only series or exact prerelease tag does not match. Exact stable tags still work, e.g. `/wt-release-plan v1.24.12741.0 v1.25.2733.0`.
+Numeric catalogs use version order and the series selectors above. An exact upstream tag wins; `1.1.x` always selects the latest stable build in that series. A `MAJOR.MINOR.0` lower bound need not be published. Catalogs with named or mixed tags use exact stable tags in publication order instead. The WT baseline and WT product-tag filter apply only to `microsoft/terminal`.
 
-**To create issues**, explicitly run `/wt-release-plan 1.0.0 1.25.x --create-blacklog`. Only this mode publishes: it builds the same reports, then creates or reuses a range Meta indexing three separate outcomes:
+**To create WT backlog issues in TeBeCoTerm**, explicitly run `/release plan microsoft/terminal 1.0.0 1.25.x --create-backlog`. The source argument is not an issue destination. Other repositories are read-only. This mode builds the same reports, then creates or reuses a WT range Meta indexing three separate outcomes:
 
 | Release note | What goes into the backlog |
 | --- | --- |

@@ -1,28 +1,45 @@
 ---
 name: process-issues
-description: Claim one TeBeCoTerm backlog issue in an isolated worktree. Verify possible bugs before labeling or fixing them. Use for parallel issue workers, a requested issue number, or revisiting a regression.
+description: Process one TeBeCoTerm leaf issue, or the children of a requested tracker one at a time. Claim each leaf in its own worktree and verify possible bugs before labeling or fixing them.
 ---
 
-Work one leaf issue per run and one issue per PR. A tracking issue is an index, not the next job in a queue. Independent implementation leaves do not have to run in release order.
+Work **one leaf at a time, one issue per PR**. With no number, pick one open leaf. A leaf number means that issue only. An explicit tracker number means work through its children in this run; do not ask the user to invoke the skill for each child.
 
 ### Choose from a WT release plan
 
 - Prefer applicable **additions** (`gh issue list -R "$repo" --state open --label wt-release-feature`) for release implementation work. Locally confirmed `bug` issues are also implementation jobs. This ordering is not a reason to ignore a maintainer’s explicit priority.
 - A **`wt-maybe-bug`** leaf is a verification job, not a confirmed defect. If requested, or when picking verification work, claim it normally but apply the evidence gate below **before changing code or adding `bug`**. Do the same for any report supported only by an upstream fix, regardless of its title.
-- **Breaking changes are deferred.** Skip the range Meta and every `Meta: WT <tag> breaking changes` in automatic selection. If asked about one, report its per-version entries and applicability (a Windows-only break may be irrelevant); don't implement the tracker. Only a separate, explicitly prioritized, in-scope leaf is work. Do not treat a release note, tracker link or issue number as approval to migrate the app.
+- **Breaking changes are deferred.** A WT range or area Meta can supply actionable children. A `Meta: WT <tag> breaking changes` is report-only, even when requested: report its entries and applicability (a Windows-only break may be irrelevant); do not queue its entries. Only a separate, explicitly prioritized, in-scope leaf is work. Do not treat a release note, tracker link or issue number as approval to migrate the app.
 
-### Pick and claim
+### Select the work
 
 1. From the repository root, confirm `git remote get-url origin` and `gh repo view --json nameWithOwner,defaultBranchRef` refer to the same repository. Set `repo` and `default` from that output. You need authenticated `gh`, push access to `origin`, and a Git commit identity. If access fails, report it; don't start uncoordinated work.
-2. Use the requested issue number, or choose from `gh issue list -R "$repo" --state open --limit 100`. Read the issue body, comments, assignees, blockers and linked PRs (`gh issue view "$n" -R "$repo" --json title,body,state,labels,assignees,comments,closedByPullRequestsReferences`). Skip trackers, blocked work, existing owners and open fix PRs (including drafts). For a requested closed issue, first use **analyze-issues** to verify the regression on the current default branch; do not reopen simply to claim it.
-3. Set `n` to the numeric issue number. Acquire the remote lease **before editing**. An assignee, label, local file, or “I'm working on it” comment is not an exclusive claim, especially for agents sharing an account.
+2. Use the requested number, or select a leaf from `gh issue list -R "$repo" --state open --limit 100` (never pick a tracker automatically). Read the issue body and comments. If the requested issue has native sub-issues or identifies itself as an index (e.g. `Meta:` or `Tracking:`), follow the tracker loop below. Otherwise go straight to **Claim the current leaf**. For an explicitly requested closed leaf, first use **analyze-issues** to verify a regression on the current default branch; do not reopen simply to claim it.
+
+### Process a requested tracker
+
+1. Set `parent` to the current tracker's number. If it is closed, report that rather than reviving it. Read its scope, prerequisites and approval requirements, then list its native children, including closed ones:
+
+   ```bash
+   gh api --paginate "repos/$repo/issues/$parent/sub_issues?per_page=100" --jq '.[] | [.html_url, .state, .title] | @tsv'
+   ```
+
+   Include issues explicitly listed **as work items** in the parent's body (some trackers only have a checklist). Use only issues in `$repo`, checking the URL before using a number. Follow the stated work-list order, then any remaining native children in API order. Expand nested trackers in place; visit each issue only once, even on repeated or circular links. Ignore background mentions and deferred breaking-change inventories. If a lookup fails, stop and report it; a failed read is not an empty list.
+2. Take the next leaf, not the whole queue. Check live GitHub state rather than a checkbox. Record closed leaves without reopening them; record busy, blocked or approval-dependent leaves and continue with independent work. Revisit a blocked leaf if its prerequisite is resolved during the run. The parent request does not override an owner approval gate.
+3. For each eligible leaf run **Claim the current leaf** and **Work and hand off** in full, with its own lease, fresh worktree and, if a fix is needed, PR with `Closes #<leaf>`. Never claim the parent, stack changes, or open a roll-up PR. After a no-change verdict, release the leaf and continue. For a fix, release the lease at handoff and wait for this run's PR to merge. Confirm `gh pr view "$pr_url" --json state --jq .state` returns `MERGED` before starting the next leaf from the updated default branch. If CI or review prevents the merge, pause with the PR and remaining queue; a pending PR is not a completed fix.
+4. Continue until no eligible children remain. Return the tracker link and a line per leaf with its verdict, checks, PR or reason still pending. Leave the tracker itself unchanged. On resume, rebuild the queue from current issue and PR states rather than repeating completed work.
+
+### Claim the current leaf
+
+1. Set `n` to the **leaf** number. Read its body, comments, assignees, blockers and linked PRs (`gh issue view "$n" -R "$repo" --json title,body,state,labels,assignees,comments,closedByPullRequestsReferences`). Skip blocked work, existing owners and open fix PRs (including drafts).
+2. Acquire the remote lease **before editing**. An assignee, label, local file, or “I'm working on it” comment is not an exclusive claim, especially for agents sharing an account.
 
    ```bash
    lease="$(git rev-parse --show-toplevel)/scripts/issue-lease.sh"
    receipt=$("$lease" acquire "issue-$n") || exit $?
    ```
 
-   Exit 0: save the full receipt and helper path in your run notes for later shells. Exit 3: another worker won; pick a different issue (or report busy for an explicit number). Other errors: stop. Re-read state, comments and linked PRs **after** acquiring. If no longer available, release your lease and skip. Otherwise comment with the run/branch name and scope so humans can see the claim.
+   Exit 0: save the full receipt and helper path in your run notes for later shells. Exit 3: another worker won; report busy for an explicit leaf, continue within the requested tracker, or pick another leaf in automatic mode. Other errors: stop. Recheck state, comments, assignees, blockers and linked PRs **after** acquiring. If no longer available, release your lease and skip. Otherwise comment with the run/branch name and scope so humans can see the claim.
 
 ### Work and hand off
 
@@ -38,7 +55,7 @@ Work one leaf issue per run and one issue per PR. A tracking issue is an index, 
 - **Maybe-bug evidence gate:** at the latest default SHA, identify the supported macOS path. Exercise the reported trigger or run a targeted test; if relying on conclusive source evidence, cite the path/lines and distinguish it from a runtime repro. Record SHA, expected vs actual, check and result on the issue. A WT fix, a missing test, or a guessed similarity isn't local evidence.
   - **Confirmed here:** reuse the canonical issue/PR if already tracked. If this candidate is canonical, update `now:` with the observed failure and `after:` with the expected user behavior and a regression check; completing the investigation does not fix the defect. Change `wt-maybe-bug` to `bug` in one edit (`gh issue edit "$n" -R "$repo" --remove-label wt-maybe-bug --add-label bug`). Only then proceed as a fix or hand it off as confirmed.
   - **Not applicable / demonstrably unaffected / already fixed:** record the reason or passing check at that SHA and close the verification leaf as resolved, without a `bug` label, code change or PR. This does not close an independent canonical defect. Leave the verdict on the linked leaf. If editing a shared Meta inventory, use the `release-plan` publishing lease and re-read its body first.
-  - **Inconclusive:** keep the verification issue open and neutral (`wt-maybe-bug`, not `bug`); request the missing evidence, release the claim and stop. A single unsuccessful repro is not proof of absence.
+  - **Inconclusive:** keep the verification issue open and neutral (`wt-maybe-bug`, not `bug`); request the missing evidence, release the claim and stop work on that leaf. A single unsuccessful repro is not proof of absence.
 - In that worktree reproduce `now:`, then make the smallest change and regression test that demonstrate `after:`. Run `make test` and the relevant UI/PTY check; `make ci` is the merge check. Distinguish tested from untested. If another fix lands, integrate the new default branch into **your branch only** and rerun. Don't refactor adjacent issues into this PR.
 - If already fixed on the current default branch, record the SHA and verification; close as completed only when `after:` actually holds there. If inconclusive or blocked, leave open and ask for the missing evidence. Send distinct findings to **analyze-issues**, not into the current patch.
 - Push only your work branch and open a PR against `default` with `Closes #N`, the reproduction, and tests. Capture the URL from `gh pr create`, link it in an issue comment, then request auto-merge for this run’s ready PR as described in [AGENTS.md](../../../AGENTS.md). If a check fails or auto-merge is unavailable, report it; never bypass protection. Do not manually close the issue just because a branch or PR exists. If the merged fix later regresses, reopen the original issue with fresh evidence rather than filing a copy.

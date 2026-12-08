@@ -55,14 +55,14 @@ Numeric catalogs use version order and the series selectors above. An exact upst
 
 ## Working on GitHub issues in parallel
 
-[Interaction bug tracker #12](https://github.com/tebeco/TeBeCoTerm/issues/12) is an index, not a queue. Pick any open child; each describes `now:` and `after:` and can have its own PR.
+Pick any child of [interaction tracker #12](https://github.com/tebeco/TeBeCoTerm/issues/12) to work just that issue. Or pass a tracker number: `/process-issues 35` processes its eligible children one at a time. Each fix gets its own PR; the worker waits for it to merge before starting the next fix and reports any children still blocked.
 
 | Repo skill | Example in Codex | What it does |
 | --- | --- | --- |
 | [create-issue](.agents/skills/create-issue/SKILL.md) | `$create-issue Clicking a tab’s × leaves it open` | Turns a report or feature request into one `now:` / `after:` issue, reusing an existing ticket when appropriate. Ask for a draft to preview without filing. |
 | [process-session](.agents/skills/process-session/SKILL.md) | `$process-session` | Turns this session’s changes or analysis-only findings into one issue, then runs `process-issues` on the number `create-issue` returns. |
 | [show-backlog](.agents/skills/show-backlog/SKILL.md) | `$show-backlog` | Lists open issues and waits for you to choose one by number before handing it to `process-issues`. |
-| [process-issues](.agents/skills/process-issues/SKILL.md) | `$process-issues 3` (omit the number to pick one) | Claims one issue across clones, works in an isolated worktree, tests it and hands off a linked PR. |
+| [process-issues](.agents/skills/process-issues/SKILL.md) | `$process-issues 3` (omit the number to pick one) | Claims and tests one leaf per worktree. An explicit tracker number runs the same workflow for each child in turn. |
 | [analyze-issues](.agents/skills/analyze-issues/SKILL.md) | `$analyze-issues tab strip` | Reproduces symptoms on the default branch and files new issues or reopens verified regressions without duplicating tickets. |
 
 In Claude Code use `/create-issue`, `/process-session`, `/show-backlog`, `/process-issues`, or `/analyze-issues`. For GitHub writes, agents need authenticated `gh` and Git push access to the same `origin`. The skills use short-lived Git refs under `agents/leases/` so two agents sharing an account cannot claim the same issue. Different issues and read-only analysis can run concurrently.

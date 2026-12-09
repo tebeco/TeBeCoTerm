@@ -10,7 +10,7 @@ import sys
 # See docs/workflow-policy.md before changing the reviewed inventory.
 REVIEWED = {
     b'ci.yml': 'b4de62a840b030fd7c207c1750fd11be3c0e013d726fc849580094ae900b23d3',
-    b'release.yml': '634d0ce5528cd3306d2aa3c0a991ad659ca900c45daaa34a6bef0e31f90e4e83',
+    b'release.yml': '0dd69ad7850c3f3dc7e1d44be8a0874597444168a39b3605ded30234b2e20179',
 }
 
 

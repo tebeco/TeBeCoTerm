@@ -1,18 +1,10 @@
-# Internal auto-merge; manual fork merges
+# Internal auto-merge and fork intake
 
 GitHub's **Allow auto-merge** setting is off because it cannot exclude fork
-PRs. The repository has no merge queue. A maintainer manually merges a fork
-PR at the exact reviewed head once the required checks pass. For example, take
-the full head commit ID from the revision you reviewed, then use:
-
-```bash
-gh pr merge "$fork_pr_url" --merge --match-head-commit "$reviewed_head"
-```
-
-Approving a workflow run or review, or getting a green CI result, does not
-schedule a merge. Fork CI isolation is separate from the merge policy. A
-fork-owned build is informational: without trusted evidence against current
-`main`, hold the PR for intake, even if a green badge appears.
+PRs. The repository has no merge queue. While there is no independently
+trusted fork verifier, all fork PRs remain on maintainer intake. Workflow
+approvals, reviews, and check results are advisory for fork intake.
+See [fork intake](fork-intake.md) for the read-only snapshot procedure.
 
 ## Opting in an internal PR
 

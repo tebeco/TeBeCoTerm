@@ -54,6 +54,10 @@ class WorkflowPolicyTests(unittest.TestCase):
                  ('ci.yml', 'contents: read', 'id-token: write'),
                  ('ci.yml', 'ubuntu-latest', 'self-hosted'),
                  ('ci.yml', 'make test-tools', 'echo "${{ github.event.pull_request.title }}"'),
+                 ('ci.yml', 'cache-mode: none\n\n', ''),
+                 ('release.yml', 'cache-mode: none\n\n', ''),
+                 ('release.yml', '    runs-on: macos-26',
+                  '    cache-mode: write\n    runs-on: macos-26'),
                  ('release.yml', 'run: make ci', 'uses: actions/download-artifact@fixture')]
         for name, old, new in cases:
             with self.subTest(name=name, change=new):

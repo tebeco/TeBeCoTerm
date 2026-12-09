@@ -7,6 +7,8 @@ on:
 permissions:
   contents: read
 
+cache-mode: none
+
 concurrency: release-${{ github.ref }}
 
 jobs:

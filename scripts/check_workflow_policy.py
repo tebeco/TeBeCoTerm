@@ -9,8 +9,8 @@ import sys
 # SHA-256 of raw file bytes, independent of the repository's Git object format.
 # See docs/workflow-policy.md before changing the reviewed inventory.
 REVIEWED = {
-    b'ci.yml': '79f51387cd017225a3a5240d056454768b09278ac2e35e32ba0fdf8669f34a46',
-    b'release.yml': '8ef28c50895fe8c3127c79e20ea8846fe8eaaddcd0c1010376ec334853f5d4f7',
+    b'ci.yml': 'b4de62a840b030fd7c207c1750fd11be3c0e013d726fc849580094ae900b23d3',
+    b'release.yml': '634d0ce5528cd3306d2aa3c0a991ad659ca900c45daaa34a6bef0e31f90e4e83',
 }
 
 

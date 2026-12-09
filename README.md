@@ -118,7 +118,7 @@ See [Notices/Upstream.txt](Notices/Upstream.txt) for the exact reference commit 
 
 ## CI and releases
 
-PRs and pushes to `main` always report the required **macOS build and test** result. The Linux job compares the whole PR against its merge base (or the before/after trees of a push) and runs `make test-tools` for the Python repository tools. It does not build the Swift app. [The routing script](scripts/ci-scope.sh) selects the native checks, which use Xcode 26.2 on `macos-26` with the dependencies pinned in `Package.resolved`:
+Pushes to branches in this repository report the required **macOS build and test** result for the pushed commit. For a topic branch, the Linux job compares the whole branch against its merge base with `main`, not just the most recent push. A push to `main` compares its before/after trees. The Linux job runs `make test-tools` for the Python repository tools. [The routing script](scripts/ci-scope.sh) selects the native checks, which use Xcode 26.2 on `macos-26` with the dependencies pinned in `Package.resolved`:
 
 | Changed paths | Native validation |
 | --- | --- |
@@ -132,11 +132,15 @@ Paths outside the docs, tooling and test exemptions get the full app check, even
 
 **GitHub native auto-merge is disabled.** [Internal auto-merge](docs/internal-auto-merge.md) is a trusted local opt-in for one exact, ready, same-repository PR revision. Fork PRs stay open until a maintainer explicitly merges the reviewed revision. Passing CI does not opt a PR in.
 
-Fork PRs use the same required checks, with approval to run CI for all external contributors.
+### Fork CI and intake
 
-Before approving a fork run, [check the candidate’s Actions handlers from trusted `main`](docs/workflow-policy.md). A passing handler check is not approval to execute or merge the PR.
+To build a fork branch, enable Actions in the fork and push the branch there. The run belongs to the fork and its **Fork branch build (informational)** result is not trusted merge evidence. Opening or updating a PR does not trigger the checked-in CI. There is no trusted fork verifier: hold fork PRs for maintainer intake unless there is trusted evidence for the exact revision against current `main`. Do not grant a check exemption or import the fork branch just to get a green badge.
+
+Do **not** approve upstream fork runs. On a public repository GitHub requires run approval for external contributors but does not let us disable only fork PR workflows. A PR can propose a new trigger; leave unsolicited or legacy runs unapproved. [Review proposed Actions handlers as Git data](docs/workflow-policy.md), not by running the PR. This is a backstop, not isolation against an incorrect approval.
 
 Dependabot checks Swift packages and GitHub Actions weekly; when updating SwiftTerm, also update its version, commit, and license in `Notices/` as applicable.
+
+### Publishing a release
 
 To publish a release:
 

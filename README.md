@@ -130,7 +130,9 @@ Paths outside the docs, tooling and test exemptions get the full app check, even
 
 `main` uses semi-linear merges: the **Protect main** ruleset requires the PR branch to be up to date, so rebase a stale branch onto the latest `main` and let CI pass. **Allow merge commits** is the only enabled merge method: GitHub keeps the PR's commits and creates a merge commit. **Automatically delete head branches** removes eligible branches in this repository after merge, not local branches or branches in contributors' forks.
 
-**Allow auto-merge** is enabled, but it is opt-in per PR. Agents request it only for their own ready, same-repository PRs ([AGENTS.md](AGENTS.md)). Fork PRs use the same required checks, with approval to run CI for first-time contributors. Passing CI does not merge a PR. Someone with write access to this repository must choose to merge it or explicitly enable auto-merge.
+**GitHub native auto-merge is disabled.** [Internal auto-merge](docs/internal-auto-merge.md) is a trusted local opt-in for one exact, ready, same-repository PR revision. Fork PRs stay open until a maintainer explicitly merges the reviewed revision. Passing CI does not opt a PR in.
+
+Fork PRs use the same required checks, with approval to run CI for all external contributors.
 
 Before approving a fork run, [check the candidate’s Actions handlers from trusted `main`](docs/workflow-policy.md). A passing handler check is not approval to execute or merge the PR.
 

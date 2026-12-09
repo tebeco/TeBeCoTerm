@@ -20,6 +20,7 @@ jobs:
     name: Select Swift/macOS checks and test repository tools
     if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       scope: ${{ steps.diff.outputs.scope }}
     steps:

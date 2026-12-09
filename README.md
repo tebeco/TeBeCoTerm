@@ -132,6 +132,8 @@ Paths outside the docs, tooling and test exemptions get the full app check, even
 
 **Allow auto-merge** is enabled, but it is opt-in per PR. Agents request it only for their own ready, same-repository PRs ([AGENTS.md](AGENTS.md)). Fork PRs use the same required checks, with approval to run CI for first-time contributors. Passing CI does not merge a PR. Someone with write access to this repository must choose to merge it or explicitly enable auto-merge.
 
+Before approving a fork run, [check the candidate’s Actions handlers from trusted `main`](docs/workflow-policy.md). A passing handler check is not approval to execute or merge the PR.
+
 Dependabot checks Swift packages and GitHub Actions weekly; when updating SwiftTerm, also update its version, commit, and license in `Notices/` as applicable.
 
 To publish a release:

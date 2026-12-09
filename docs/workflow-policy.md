@@ -1,5 +1,8 @@
 # Reviewing proposed Actions handlers
 
+See [Trusted Actions inputs](trusted-inputs.md) for action pins and independent
+maintainer review before an upstream push or run.
+
 Use a clean checkout of trusted, up-to-date `main` and its checker. Fetch the
 **base repository's merge candidate** as data; do not check it out, install
 anything from it, or use a checker supplied by the PR. For example, for PR 123:

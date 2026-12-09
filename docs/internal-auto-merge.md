@@ -10,7 +10,9 @@ gh pr merge "$fork_pr_url" --merge --match-head-commit "$reviewed_head"
 ```
 
 Approving a workflow run or review, or getting a green CI result, does not
-schedule a merge. Fork CI isolation is separate from the merge policy.
+schedule a merge. Fork CI isolation is separate from the merge policy. A
+fork-owned build is informational: without trusted evidence against current
+`main`, hold the PR for intake, even if a green badge appears.
 
 ## Opting in an internal PR
 

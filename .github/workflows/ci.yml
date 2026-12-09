@@ -1,10 +1,10 @@
 name: CI
 
-# Don't use workflow-level paths-ignore: main requires a result even on docs PRs.
+# Push checks attach to the exact branch head. Do not add a PR trigger or
+# workflow-level paths-ignore: forks build in their fork; docs need a result too.
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: ['**']
 
 permissions:
   contents: read
@@ -16,27 +16,25 @@ concurrency:
 jobs:
   changes:
     name: Select Swift/macOS checks and test repository tools
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     outputs:
       scope: ${{ steps.diff.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Select native checks from the Git diff
         id: diff
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            scope=$(scripts/ci-scope.sh "$PR_BASE...$PR_HEAD")
-          elif [[ "$BEFORE" =~ ^0+$ ]]; then
-            scope=app # branch creation: no previous tree to compare
+          if [[ "$GITHUB_REPOSITORY_ID" == 1486960816 ]]; then
+            scope=$(scripts/ci-scope.sh --push "$GITHUB_REF" "$BEFORE" "$GITHUB_SHA")
           else
-            scope=$(scripts/ci-scope.sh "$BEFORE..$GITHUB_SHA")
+            scope=app # a fork cannot assume its main matches upstream main
           fi
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
           echo "Selected CI scope: $scope" >> "$GITHUB_STEP_SUMMARY"
@@ -44,9 +42,10 @@ jobs:
         run: make test-tools
 
   verify:
-    name: macOS build and test # existing required branch-protection check
+    # Only the upstream branch build uses the existing required check name.
+    name: ${{ github.event.deleted && 'Deleted branch (no build)' || github.repository_id == '1486960816' && 'macOS build and test' || 'Fork branch build (informational)' }}
     needs: changes
-    if: ${{ always() }}
+    if: ${{ always() && !github.event.deleted }}
     runs-on: ${{ needs.changes.result == 'success' && (needs.changes.outputs.scope == 'app' || needs.changes.outputs.scope == 'tests') && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
@@ -66,6 +65,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.changes.outputs.scope != 'tooling'
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Run Swift tests and verify the release app bundle
         if: needs.changes.outputs.scope == 'app'

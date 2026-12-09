@@ -7,19 +7,25 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 cache-mode: none
 
 concurrency: release-${{ github.ref }}
 
 jobs:
-  release:
-    name: Release notarized macOS app
+  build:
+    name: Build and verify macOS app
     if: github.repository_id == '1486960816'
     runs-on: macos-26
-    timeout-minutes: 60
-    environment: release
+    timeout-minutes: 30
     permissions:
-      contents: write # gh release create; not granted to PR CI
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
@@ -33,6 +39,66 @@ jobs:
           bash scripts/check-release-source.sh "$version"
       - name: Test, build, and verify the tagged app
         run: make ci
+      - name: Archive app bundle for signing
+        id: stage
+        run: |
+          path=$(mktemp -d "$RUNNER_TEMP/tebecoterm-build.XXXXXX")
+          ditto -c -k --sequesterRsrc --keepParent dist/TeBeCoTerm.app "$path/app.zip"
+          printf 'path=%s\n' "$path" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: release-build-${{ github.run_attempt }}
+          path: ${{ steps.stage.outputs.path }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  sign:
+    name: Sign and notarize macOS app
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 45
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact-digest }}
+          ARTIFACT_NAME: release-build-${{ github.run_attempt }}
+        id: handoff
+        run: &verify_handoff |
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/tebeco/TeBeCoTerm/actions/artifacts/$ARTIFACT_ID" |
+            python3 -I scripts/check-release-handoff.py
+          path=$(mktemp -d "$RUNNER_TEMP/tebecoterm-handoff.XXXXXX")
+          printf 'path=%s\n' "$path" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ steps.handoff.outputs.path }}
+          digest-mismatch: error
+      - name: Restore app bundle
+        env:
+          HANDOFF_PATH: ${{ steps.handoff.outputs.path }}
+        run: |
+          mkdir -p dist
+          ditto -x -k "$HANDOFF_PATH/app.zip" dist
       - name: Sign, notarize, staple, and archive
         env:
           DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
@@ -41,12 +107,54 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: ./scripts/package-release.sh
+      - name: Stage signed ZIP and checksum
+        id: stage
+        run: |
+          path=$(mktemp -d "$RUNNER_TEMP/tebecoterm-signed.XXXXXX")
+          zip="TeBeCoTerm-${GITHUB_REF_NAME}-macOS-arm64.zip"
+          cp "dist/$zip" "dist/$zip.sha256" "$path/"
+          printf 'path=%s\n' "$path" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: release-signed-${{ github.run_attempt }}
+          path: ${{ steps.stage.outputs.path }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    name: Publish GitHub release
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.sign.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ needs.sign.outputs.artifact-digest }}
+          ARTIFACT_NAME: release-signed-${{ github.run_attempt }}
+        id: handoff
+        run: *verify_handoff
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          artifact-ids: ${{ needs.sign.outputs.artifact-id }}
+          path: ${{ steps.handoff.outputs.path }}
+          digest-mismatch: error
       - name: Publish ZIP and checksum with release notes
         env:
           GH_TOKEN: ${{ github.token }}
+          HANDOFF_PATH: ${{ steps.handoff.outputs.path }}
         run: |
-          cd dist
+          cd "$HANDOFF_PATH"
           zip="TeBeCoTerm-${GITHUB_REF_NAME}-macOS-arm64.zip"
-          shasum -a 256 -c "$zip.sha256"
+          shasum -a 256 "$zip" | cmp - "$zip.sha256"
           gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "TeBeCoTerm ${GITHUB_REF_NAME#v}"

@@ -1,0 +1,14 @@
+{
+  "reviewers": [
+    {
+      "type": "User",
+      "id": 2266487
+    }
+  ],
+  "prevent_self_review": false,
+  "deployment_branch_policy": {
+    "protected_branches": false,
+    "custom_branch_policies": true
+  },
+  "can_admins_bypass": false
+}

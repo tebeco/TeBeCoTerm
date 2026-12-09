@@ -1,0 +1,8 @@
+{
+  "name": "Release tags: owner creation only",
+  "target": "tag",
+  "enforcement": "active",
+  "bypass_actors": [{"actor_type": "User", "actor_id": 2266487, "bypass_mode": "always"}],
+  "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+  "rules": [{"type": "creation"}]
+}

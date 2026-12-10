@@ -14,7 +14,7 @@ case $1 in
         [[ $# == 2 ]] || usage
         # A unique, parentless, empty commit: no checkout, working files or unpublished history.
         tree=$(git mktree </dev/null)
-        nonce=$(python3 -c 'import uuid; print(uuid.uuid4())')
+        nonce=$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')
         receipt=$(git commit-tree "$tree" -m "Claim $key: $nonce")
         if ! git push --quiet --force-with-lease="$ref:" origin "$receipt:$ref" >&2; then
             # Distinguish an occupied lease from auth/network failures. A lost push

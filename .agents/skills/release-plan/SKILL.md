@@ -26,20 +26,20 @@ Use **published stable releases only**. Exclude drafts, GitHub prereleases and r
 For **`--list`**, run the read-only inventory command from the repo root. Omit both bounds to list everything:
 
 ```bash
-python3 -B -m scripts.release_notes "$upstream" --list
+dotnet run --file scripts/release_notes.cs -- "$upstream" --list
 # Or, for example:
-python3 -B -m scripts.release_notes microsoft/terminal 1.0.0 1.25.x --list
+dotnet run --file scripts/release_notes.cs -- microsoft/terminal 1.0.0 1.25.x --list
 ```
 
 Show **every** returned tag (with date, channel and upstream URL), oldest first, and stop. No TUI, note classification, issues or leases are needed for a list.
 
-With no endpoints for a **report**, use `make release-plan REPO="$upstream"` in a human-operated terminal: pick FROM, then a strictly newer TO. Type to filter, move with ↑/↓, Enter accepts, Backspace edits, Esc cancels. In **chat/automation without user keyboard access**, don't launch a blocking TUI: use `python3 -B -m scripts.release_picker "$upstream" --list` (optionally append filter text such as `.20`), show matching tags and ask for the missing choice(s). Don't guess or continue after cancellation. Only for `microsoft/terminal`, “our baseline” means the WT tag in `Notices/Upstream.txt`, not the app or SwiftTerm version.
+With no endpoints for a **report**, use `make release-plan REPO="$upstream"` in a human-operated terminal: pick FROM, then a strictly newer TO. Type to filter, move with ↑/↓, Enter accepts, Backspace edits, Esc cancels. In **chat/automation without user keyboard access**, don't launch a blocking TUI: use `dotnet run --file scripts/release_picker.cs -- "$upstream" --list` (optionally append filter text such as `.20`), show matching tags and ask for the missing choice(s). Don't guess or continue after cancellation. Only for `microsoft/terminal`, “our baseline” means the WT tag in `Notices/Upstream.txt`, not the app or SwiftTerm version.
 
 For the default report or WT `--create-backlog`, collect the notes from the repo root. Keep the **full version inventory**, and show it before drafting issues:
 
 ```bash
 notes=$(mktemp)
-python3 -B -m scripts.release_notes "$upstream" "$FROM" "$TO" > "$notes" || exit $?
+DOTNET_NOLOGO=1 dotnet run --file scripts/release_notes.cs -- "$upstream" "$FROM" "$TO" > "$notes" || exit $?
 printf 'Notes file: %s\n' "$notes"
 jq -r '.[] | [.tag, .published_at[:10], .channel, .url] | @tsv' "$notes"
 ```

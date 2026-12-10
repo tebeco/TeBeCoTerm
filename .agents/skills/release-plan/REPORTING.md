@@ -39,7 +39,7 @@ Choose a repository- and range-specific **artifact directory outside the checkou
 This illustrates the schema, not the complete notes for that build. After reviewing **all** entries, render offline from the repo root, using the `$notes` JSON collected in the selection step and your artifact directory `$out`:
 
 ```bash
-python3 -B .agents/skills/release-plan/render_report.py "$notes" "$out/review.json" "$out"
+dotnet run --file scripts/render_release_report.cs -- "$notes" "$out/review.json" "$out"
 ```
 
 - **`releases.html` / `.md` / `.tsv`:** every stable tag in catalog order with date, channel, release URL, named additions, bug fixes, breaking changes, other behavior/defaults and qualifications. Maintenance-only builds remain visible.

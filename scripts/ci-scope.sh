@@ -43,11 +43,11 @@ changed() {
 # Exempt only known repository tools, docs and Tests/ from the full build.
 # Limit the Markdown glob to the root: Markdown under Sources/ can be a resource.
 if changed . ':!Tests/' ':(exclude,glob)*.md' ':!docs/' \
-        ':!.agents/' ':!.claude/' ':!.gitignore' ':!.github/dependabot.yml' \
+        ':!.agents/' ':!.claude/' ':!.gitignore' ':!.github/dependabot.yml' ':!global.json' \
         ':!scripts/tests/' ':!scripts/issue-lease.sh' \
-        ':!scripts/github_status.py' ':!scripts/github_status.css' \
-        ':!scripts/github_releases.py' ':!scripts/release_notes.py' ':!scripts/release_picker.py' \
-        ':!scripts/wt_stable_releases.py'; then
+        ':!scripts/github_status.cs' ':!scripts/github_status.css' \
+        ':!scripts/GitHubReleases.cs' ':!scripts/release_notes.cs' ':!scripts/release_picker.cs' \
+        ':!scripts/wt_stable_releases.cs' ':!scripts/ReleaseCatalog.cs' ':!scripts/render_release_report.cs'; then
     echo app
 elif changed Tests/; then
     echo tests

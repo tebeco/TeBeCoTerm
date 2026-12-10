@@ -8,9 +8,26 @@ Use a clean checkout of trusted, up-to-date `main` and its checker. Fetch the
 anything from it, or use a checker supplied by the PR. For example, for PR 123:
 
 ```sh
-git fetch --no-tags origin refs/pull/123/merge &&
-  python3 -I scripts/check_workflow_policy.py "$(git rev-parse 'FETCH_HEAD^{commit}')"
+(
+  set -e
+  repo=$(git rev-parse --show-toplevel)
+  git fetch origin refs/heads/main:refs/remotes/origin/main
+  trusted=$(git rev-parse refs/remotes/origin/main)
+  git fetch --no-tags origin refs/pull/123/merge
+  candidate=$(git rev-parse 'FETCH_HEAD^{commit}')
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  git show "$trusted:global.json" > "$tmp/global.json"
+  git show "$trusted:scripts/check_workflow_policy.cs" > "$tmp/check_workflow_policy.cs"
+  cd "$tmp"
+  export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+
+  dotnet run --file check_workflow_policy.cs -- --repo "$repo" "$candidate"
+)
 ```
+
+The checker builds in the temporary directory using only trusted source and
+SDK configuration, and examines the candidate commit as Git objects.
 
 Match the candidate SHA to the current PR head and base, and repeat if either
 changes. If the merge ref is missing or the check fails, hold for maintainer

@@ -7,10 +7,10 @@ description: Open an interactive GitHub issue board in FreeHand’s right pane. 
 
 **`/github-status` with no number always means the repository board**, including on `main` or when no issue is being processed. Don't look for a branch PR, ask for a number, paste a backlog into chat, or hand off to `process-issues`.
 
-From the repo containing this skill, with Python 3 and authenticated `gh`:
+From the repo containing this skill, with the .NET SDK selected by `global.json` and authenticated `gh`:
 
 ```bash
-python3 -B scripts/github_status.py
+dotnet run --file scripts/github_status.cs --
 ```
 
 Return **`[Open GitHub issue board](<absolute HTML path printed by the helper>)`**, substituting the actual local path. Tell the person to click it in FreeHand web/desktop to open the **right-hand panel**, then click any issue **in the panel**. Issue rows show their associated PR numbers/states up front. Expanding one reveals each PR's Actions runs and jobs with their statuses; it does not start a build or require another chat turn. The board includes all pages of open issues (active PRs first) and up to ten recently updated closed issues. Issues without a linked PR stay visible.
@@ -19,13 +19,13 @@ This canvas uses FreeHand's built-in rendered HTML file preview, not an external
 
 ### Optional focused and live views
 
-- **Only if the user supplies a specific issue/PR**: accept a positive number or a `github.com/tebeco/TeBeCoTerm` issue/PR URL, never another repo’s number. Run `python3 -B scripts/github_status.py "$n"` and return the printed path as **Open GitHub status**, plus the GitHub target link. This focused card adds review/merge and package details. Do not select one PR arbitrarily when an issue has several.
+- **Only if the user supplies a specific issue/PR**: accept a positive number or a `github.com/tebeco/TeBeCoTerm` issue/PR URL, never another repo’s number. Run `dotnet run --file scripts/github_status.cs -- "$n"` and return the printed path as **Open GitHub status**, plus the GitHub target link. This focused card adds review/merge and package details. Do not select one PR arbitrarily when an issue has several.
 - **Snapshot is the default.** Rerun to update it and use the panel's Refresh button. `--watch` or an explicit request to follow starts a bounded live **board** unless a number was explicitly supplied. Reuse an existing live view for the same target in this conversation. Otherwise, in Bash:
 
   ```bash
   target=()                 # board; use target=("$n") only for an explicitly numbered card
   dir=$(mktemp -d "${FREEHAND_SESSION:?}/github-status-watch.XXXXXX") || exit 1
-  nohup python3 -B scripts/github_status.py "${target[@]}" --watch --output "$dir/status.html" \
+  nohup dotnet run --file scripts/github_status.cs -- "${target[@]}" --watch --output "$dir/status.html" \
     >"$dir/watch.log" 2>&1 </dev/null &
   printf '%s\n' "$dir"
   ```

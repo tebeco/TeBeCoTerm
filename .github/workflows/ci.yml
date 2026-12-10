@@ -41,8 +41,10 @@ jobs:
           fi
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
           echo "Selected CI scope: $scope" >> "$GITHUB_STEP_SUMMARY"
-      - name: Test repository tools (Python)
-        run: make test-tools
+      - name: Test repository tools (C#)
+        run: |
+          dotnet --version
+          make test-tools
 
   verify:
     # Only the upstream branch build uses the existing required check name.

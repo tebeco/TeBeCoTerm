@@ -23,7 +23,7 @@ wait for the trusted operator to confirm that number before claiming it.
 
 Read [the authorization boundary](../../../docs/issue-agent-authorization.md).
 At each handoff, before claiming and again after rechecking the leaf, run the
-read-only `scripts/issue_request.py` from freshly fetched trusted `origin/main`
+read-only `scripts/issue_request.cs` from freshly fetched trusted `origin/main`
 with the verified operator scope; see the linked examples. Scope a tracker
 walk to native sub-issue edges read from GitHub's structured relation API, or
 exact written-only edges separately authorized through the trusted operator

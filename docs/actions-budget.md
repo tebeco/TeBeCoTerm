@@ -24,7 +24,7 @@ days are eligible for eviction. See [Actions cache policy](actions-cache.md).
 
 ## On-demand operator audit
 
-From a trusted checkout, run `python3 scripts/audit_actions_budget.py` with
+From a trusted checkout, run `dotnet run --file scripts/audit_actions_budget.cs` with
 `gh` authenticated to github.com using an existing session or a low-scoped
 token with Actions read access. The helper uses only REST GET requests for
 workflow runs and jobs in `tebeco/TeBeCoTerm`.

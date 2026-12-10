@@ -1,3 +1,11 @@
+## Repository scripts
+
+Write new repository tooling and tooling tests in C# as .NET file-based apps.
+Run them with `dotnet run --file path/to/tool.cs -- <arguments>` using the SDK
+selected by `global.json`. Do not add Python scripts or a Python runtime
+dependency for repository tooling. This convention does not change the app's
+stack or the shell commands used to assemble and sign the macOS bundle.
+
 ## Publishing an agent-created pull request
 
 When you open a ready-for-review PR from a branch in this repository (not a
@@ -9,10 +17,15 @@ waiter. Run it from freshly fetched `origin/main`, never from the PR's code:
 (
   set -e
   git fetch origin refs/heads/main:refs/remotes/origin/main
-  helper=$(mktemp)
-  trap 'rm -f "$helper"' EXIT
-  git show refs/remotes/origin/main:scripts/merge_internal_pr.py > "$helper"
-  python3 -I "$helper" "$pr_url" "$pr_head"
+  helper=$(mktemp -d)
+  trap 'rm -rf "$helper"' EXIT
+  trusted=$(git rev-parse refs/remotes/origin/main)
+  git show "$trusted:global.json" > "$helper/global.json"
+  git show "$trusted:scripts/merge_internal_pr.cs" > "$helper/merge_internal_pr.cs"
+  cd "$helper"
+  export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+
+  dotnet run --file merge_internal_pr.cs -- "$pr_url" "$pr_head"
 )
 ```
 

@@ -14,11 +14,16 @@ make test                      # settings, real PTY and workspace integration te
 
 The first build downloads the dependencies pinned in `Package.resolved`. The script prefers `/Applications/Xcode.app` over a globally selected beta; set `DEVELOPER_DIR` to override. Tested on Apple Silicon with Xcode 27.2 and macOS 27.2.1; deployment target macOS 14. The bundle is ad-hoc signed for local use, not notarized for distribution. You can move it to Applications. Use `CONFIGURATION=debug make app` for a faster development build.
 
+`make app` and `make test-swift` use only the Swift toolchain. Repository tools
+and `make test`/`make ci` also require a .NET 10 SDK matching [global.json](global.json).
+Run a tool directly with `dotnet run --file scripts/tool.cs -- <arguments>`;
+there is no separate C# project or package restore from a third-party feed.
+
 ## Check for newer Windows Terminal releases
 
 From the repo root, run `make wt-stable-releases`, or invoke the repo skill as `$wt-stable-releases` in Codex or `/wt-stable-releases` in Claude Code. It reads the **Windows Terminal tag** in [Notices/Upstream.txt](Notices/Upstream.txt) and lists every strictly higher stable WT version, newest first, with publication dates and release links. Drafts, previews, and canary builds are excluded. It only reports; it never changes the reference version.
 
-To look up a single stable release, use `$wt-stable-releases v1` or `python3 -B -m scripts.wt_stable_releases '1.1.*'`. The stable lookup and release planner use the same series selectors:
+To look up a single stable release, use `$wt-stable-releases v1` or `dotnet run --file scripts/wt_stable_releases.cs -- '1.1.*'`. The stable lookup and release planner use the same series selectors:
 
 | Latest in | Equivalent inputs |
 | --- | --- |
@@ -27,7 +32,7 @@ To look up a single stable release, use `$wt-stable-releases v1` or `python3 -B 
 
 “Latest” means the highest numeric version in that series, not the most recent publication date. `1` does not match `10`; `1.1` does not match `1.10`. The stable lookup, release planner and picker all skip prereleases (including previews and canaries) and drafts. Quote selectors containing `*` in the shell.
 
-The command needs Python 3 and internet access, not Xcode or a GitHub login. If GitHub rate-limits anonymous requests, retry later or supply `GH_TOKEN`.
+The command needs the .NET SDK and internet access, not Xcode or a GitHub login. If GitHub rate-limits anonymous requests, retry later or supply `GH_TOKEN`.
 
 ### Extract changelogs from a GitHub repository
 
@@ -41,7 +46,7 @@ Start with **`/release plan microsoft/terminal`** to select a range from [Window
 
 The default [report](.agents/skills/release-plan/REPORTING.md) covers every selected stable build and indexes the same findings by feature, with **details, upstream bug fixes and breaking changes** linked to their sources. HTML, Markdown and spreadsheet-friendly TSV exports keep defaults, known issues and unconfirmed fixes separate. Follow-ups reuse the same repository and range.
 
-With no range, choose **FROM** (excluded), then **TO** (included). For the interactive picker run `make release-plan REPO=microsoft/terminal` in your terminal. Type to filter, **↑/↓** to move, **Enter** to select, or **Esc** to cancel. Without a TTY, browse matching tags with `python3 -B -m scripts.release_picker microsoft/terminal --list '.20'`, or print a complete inventory with `python3 -B -m scripts.release_notes microsoft/terminal --list`.
+With no range, choose **FROM** (excluded), then **TO** (included). For the interactive picker run `make release-plan REPO=microsoft/terminal` in your terminal. Type to filter, **↑/↓** to move, **Enter** to select, or **Esc** to cancel. Without a TTY, browse matching tags with `dotnet run --file scripts/release_picker.cs -- microsoft/terminal --list '.20'`, or print a complete inventory with `dotnet run --file scripts/release_notes.cs -- microsoft/terminal --list`.
 
 Numeric catalogs use version order and the series selectors above. An exact upstream tag wins; `1.1.x` always selects the latest stable build in that series. A `MAJOR.MINOR.0` lower bound need not be published. Catalogs with named or mixed tags use exact stable tags in publication order instead. The WT baseline and WT product-tag filter apply only to `microsoft/terminal`.
 
@@ -71,7 +76,7 @@ In Claude Code use `/create-issue`, `/process-session`, `/show-backlog`, `/proce
 
 Run [**`/github-status`**](.agents/skills/github-status/SKILL.md) with **no arguments**, even on `main`. Click **Open GitHub issue board** to open the canvas in FreeHand web/desktop’s right pane. It lists open issues and recently closed ones with their linked PRs. **Click an issue in the pane** to see each PR’s GitHub Actions workflows, run results, and jobs with queue/build times. No PR or no runs yet is shown explicitly.
 
-Use **`/github-status --watch`** for a live board (about once a minute, up to 30 snapshots). For a focused card with review and packaging details, use **`/github-status 3`**. Both are read-only and require Python 3 and authenticated `gh`. The terminal-only UI has no side pane; generate the same board directly with `python3 scripts/github_status.py --output /path/to/board.html`.
+Use **`/github-status --watch`** for a live board (about once a minute, up to 30 snapshots). For a focused card with review and packaging details, use **`/github-status 3`**. Both are read-only and require the .NET SDK and authenticated `gh`. The terminal-only UI has no side pane; generate the same board directly with `dotnet run --file scripts/github_status.cs -- --output /path/to/board.html`.
 
 ## Using the app
 
@@ -118,7 +123,7 @@ See [Notices/Upstream.txt](Notices/Upstream.txt) for the exact reference commit 
 
 ## CI and releases
 
-Pushes to branches in this repository report the required **macOS build and test** result for the pushed commit. For a topic branch, the Linux job compares the whole branch against its merge base with `main`, not just the most recent push. A push to `main` compares its before/after trees. The Linux job runs `make test-tools` for the Python repository tools. [The routing script](scripts/ci-scope.sh) selects the native checks, which use Xcode 26.2 on `macos-26` with the dependencies pinned in `Package.resolved`:
+Pushes to branches in this repository report the required **macOS build and test** result for the pushed commit. For a topic branch, the Linux job compares the whole branch against its merge base with `main`, not just the most recent push. A push to `main` compares its before/after trees. The Linux job runs `make test-tools` for the C# repository tools. [The routing script](scripts/ci-scope.sh) selects the native checks, which use Xcode 26.2 on `macos-26` with the dependencies pinned in `Package.resolved`:
 
 | Changed paths | Native validation |
 | --- | --- |

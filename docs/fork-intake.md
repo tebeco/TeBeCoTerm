@@ -9,7 +9,7 @@ Run the helper from a trusted checkout of upstream `main` using an existing
 authenticated GitHub CLI session.
 
 ```bash
-python3 -I scripts/fork_intake.py https://github.com/tebeco/TeBeCoTerm/pull/NUMBER
+dotnet run --file scripts/fork_intake.cs -- https://github.com/tebeco/TeBeCoTerm/pull/NUMBER
 ```
 
 Replace `NUMBER` with the upstream PR number. The helper reads the PR and the

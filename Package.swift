@@ -7,7 +7,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/migueldeicaza/SwiftTerm.git",
-            exact: "1.99.5"
+            exact: "1.99.6"
         ),
     ],
     targets: [
